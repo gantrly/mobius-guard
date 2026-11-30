@@ -67,3 +67,51 @@ you approve it.
 
 A maintainer can still release by hand by pushing a `v*` tag; only admins and GitHub
 Actions may create those tags (the *release tags* ruleset).
+
+## After each release: every place it shows
+
+A release reaches more than PyPI. Check each place, in this order, and tick it in the
+release PR. Pages that are built from a file in this repository are updated by editing
+that file in a PR first, then publishing it, so the repository stays the source.
+
+| # | Where | What to check or do | Source in the repo |
+|---|---|---|---|
+| 1 | **PyPI** (3 packages) | The version, and the page: PyPI shows the package README *as it was in the release*. A README change reaches PyPI only with the next release | `packages/*/README.md` |
+| 2 | **GitHub release** | Created by the workflow: notes, wheels, provenance files | `CHANGELOG.md`, `scripts/release_notes.py` |
+| 3 | **Container images** | `ghcr.io/gantrly/mobius-guard:X.Y.Z` and `:X.Y.Z-onnx` pull without logging in (the package is public) | `Dockerfile`, `release.yml` |
+| 4 | **README** | Results, quickstart, roadmap timeline and docs list match the release | `README.md` |
+| 5 | **Guides** | Settings, numbers and versions in quickstart, configuration, deploy, threat model, red-team and ROADMAP | `docs/` |
+| 6 | **Hugging Face model cards** | Numbers, charts (`assets/`), limits and `model-index` scores match the repository | `model-cards/*.md`, `docs/assets/` |
+| 7 | **Hugging Face org page** | The `gantrly/README` Space | `spaces/org-card/README.md` |
+| 8 | **Demo Space** | `gantrly/fortress-xs` loads every published model at the pinned commit; try each example | `spaces/fortress-xs-demo/` |
+| 9 | **Hugging Face collection** | "Mobius Guard" lists every model and Space | – |
+| 10 | **GitHub About** | Description and website name the current models | repository settings |
+| 11 | **Announcement** | Discussions → Announcements: what is new, how it was measured, corrections, install lines | – |
+| 12 | **Milestone** | Closed | – |
+
+Before replacing a page on Hugging Face, download the live copy and compare it with the
+version last uploaded from the repository, so that an edit made there is not lost.
+
+## Publishing a new model
+
+A model release is its own step, before the package release that offers it.
+
+1. **The release check:** the release gate, run once on the final halves (decisions 0021,
+   0022), the export with its parity check against PyTorch, the CPU latency on the release
+   files, and the runtime check through the proxy's own loader. Write the results note.
+2. **The comparison:** score the published detectors on the same final halves, each as its
+   card documents. Check what each one trained on (its published training data or card);
+   mark those numbers † and leave them out of averages (`docs/datasets.md`). Draw the
+   charts with `scripts/release_charts.py`, render the PNGs with
+   `scripts/brand/chart_pngs.cjs`, and look at them before publishing.
+3. **The card:** `model-cards/<model>.md`, with numbers from step 1 only, limits, training
+   data and licences, and `model-index` scores. Links point at `main` once the work is
+   merged; before that, at a commit.
+4. **Upload** to `gantrly/<model>` from the maintainer's machine. The Hugging Face token
+   never goes to a training box. Keep the release files and their SHA-256 sums in the
+   release archive.
+5. **Pin it:** the model's Hugging Face commit in `packages/mobiusguard/src/mobiusguard/classifier.py`,
+   with a test. Check a fresh download, with no token, at that commit, through the proxy.
+6. **Every place it shows:** the README, both kinds of cards, the org page, the demo, the
+   collection and the changelog (the table above), then a package release so the proxy
+   offers it.
