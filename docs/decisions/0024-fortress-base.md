@@ -24,6 +24,10 @@
   each layer's second feed-forward MatMul and the activation-by-activation MatMuls in
   float32: `export --quantize int8-ffn2-float`. The file keeps its name, `model.int8.onnx`,
   so the proxy loads it unchanged. Fortress-XS keeps `int8`.
+- **Compared with other detectors, 2026-11-30** ([results](../results/2026-11-30-fortress-base-comparison.md)):
+  on the same final halves, next to Fortress-XS, PIGuard, ProtectAI v2, Horizon-Labs
+  guard-base and keyword rules, it catches the most injections inside emails and
+  documents among those that did not train on them. Published in 0.3.1.
 - **Release gate, 2026-11-27, once on the final halves: PASS, 45 of 45** (Russian included:
   0.4% blocked, so only the one-seed exception remains).
 - **Builds on:** [0013](0013-releasing-fortress-v0.2.md) (Fortress-XS; "XS leaves room for a
