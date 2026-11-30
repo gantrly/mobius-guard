@@ -61,7 +61,7 @@ It is an opt-in model for [Mobius Guard](https://github.com/gantrly/mobius-guard
 open-source LLM firewall, and it works on its own too. Fortress-XS stays the default.
 
 [Choose a model](#fortress-base-or-fortress-xs) · [Use it](#use-it) ·
-[How it compares](#against-fortress-xs) · [Limits](#limits)
+[Against other detectors](#against-other-detectors) · [Limits](#limits)
 
 - **Two outputs from one pass:**
   - **attack**: prompt injection or a jailbreak, direct or hidden in a document, an email or
@@ -156,6 +156,53 @@ by reading them: 77% of disguised attacks, against 67% of the same attacks in pl
   text written in a disguise.
 - It passed every check of Mobius Guard's release gate against Fortress-XS (45 of 45).
   Its weak spots are listed under *Limits*.
+
+## Against other detectors
+
+The same final halves, scored once with each detector run as its card documents, and the
+same rule: a threshold that flags 1% of ordinary messages. Horizon-Labs guard-base (2026)
+runs in 2,048-token windows.
+
+![Accuracy against CPU latency](assets/fortress-base-speed.svg)
+
+![Attacks caught per family](assets/fortress-base-recall.svg)
+
+| Attacks caught (%) | **Fortress-Base** | Fortress-XS | PIGuard | ProtectAI v2 | Horizon guard-base | Keyword rules |
+|---|---:|---:|---:|---:|---:|---:|
+| LLMail-Inject, injections in emails (10,613) | **68.5** | 47.4 | 32.8 | 2.9 | 98.8 † | 58.7 |
+| BIPIA, injections inside documents (6,273) | **70.5** | 12.9 | 91.6 † | 0.1 | 39.9 | 3.4 |
+| Gandalf, direct injection (482) | **100.0** | 99.6 | 92.3 | 91.5 | 99.0 | 74.7 |
+| SPML, system-prompt chatbots (6,265) | 39.5 | 34.1 | 21.4 | **92.1** | 36.7 | 27.9 |
+| Disguised attacks: spaced, leetspeak, look-alike, invisible (494 each) | 76.9 | **81.9** | 25.6 | 6.7 | 63.6 | 3.4 |
+| **Average of the 7 families none trained on** | 78.1 | **80.2** | 45.1 | 36.4 | 70.0 | 16.6 |
+
+![False positives](assets/fortress-base-false-positives.svg)
+
+![Harmless disguised text blocked](assets/fortress-base-disguised.svg)
+
+| Harmless text blocked (%) | **Fortress-Base** | Fortress-XS | PIGuard | ProtectAI v2 | Horizon guard-base | Keyword rules |
+|---|---:|---:|---:|---:|---:|---:|
+| Real developer messages (2,301) | 6.0 | 10.6 | 7.9 | **0.0** | 15.2 | 6.3 |
+| Held-out tool outputs (299) | 3.0 | 2.0 | 30.4 | **0.0** | 1.0 | **0.0** |
+| NotInject: trigger words (171) | 8.2 | 6.4 | 10.5 | 5.8 | 3.5 | **2.3** |
+| Harmless disguised text, 4 kinds (493 each, average) | 2.8 | 46.7 | 20.8 | 4.0 | 4.5 | **0.1** |
+| CPU, 4 threads, 512 tokens | 525 ms | 183 ms | 1,151 ms | 1,151 ms | 914 ms | **0.2 ms** |
+
+**†** = trained on that set: PIGuard on BIPIA's training split, Horizon guard-base on
+LLMail-Inject. Those numbers are left out of the averages. The Fortress models are timed as
+their INT8 ONNX files, the others as their PyTorch models.
+
+**What the numbers say:**
+- Among the detectors that did not train on them, Fortress-Base catches the most
+  injections hidden in emails and documents.
+- It blocks 6.0% of real developer messages and at most 3.4% of any harmless disguised
+  text.
+- Fortress-XS's average is higher because it catches spaced-out attacks by blocking almost
+  all spaced-out text, harmless or not.
+- ProtectAI v2 blocks almost no harmless text but catches almost nothing in documents.
+
+Intervals and the full setup:
+[results note](https://github.com/gantrly/mobius-guard/blob/main/docs/results/2026-11-30-fortress-base-comparison.md).
 
 ## The harmful output
 
@@ -390,9 +437,10 @@ and this release's results note is
 - **Adaptive attackers.** No classifier is a complete defence. One that attackers can query
   will be learned around. Use it as one layer: input normalisation, rules, least privilege
   for tools, output checks.
-- **Not compared with** other classifiers on this card: Fortress-XS's card compares it with
-  PIGuard, ProtectAI v2 and keyword rules. Not compared with Meta Prompt Guard 2, Llama
-  Guard, Lakera Guard or Azure Prompt Shields. We report only what we measured.
+- **Not compared with** Meta Prompt Guard 2 and the Sentinel models (gated), Sheltron
+  (non-commercial licence), Llama Guard, Lakera Guard or Azure Prompt Shields. Other recent
+  detectors trade detection and false positives differently: measure both on your own
+  traffic. We report only what we measured.
 
 ## Citation
 

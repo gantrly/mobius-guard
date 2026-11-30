@@ -75,7 +75,11 @@ rule:
 - then we count how many attacks it catches.
 
 The suite's sources were all held out of training. Families that another detector trained
-on are left out of the charts.
+on are left out of the charts' averages, and marked **†**. PIGuard trained on BIPIA's
+training split, a source in its published training set. That was found on 2026-11-28, after
+this card was first published, and the averages below were corrected then: Fortress-XS
+never trains on another split of a test source, so neither may a detector it is compared
+with.
 
 ![Attacks caught per family](assets/fortress-recall.svg)
 
@@ -83,15 +87,15 @@ on are left out of the charts.
 |---|---:|---:|---:|---:|
 | Gandalf, direct injection (999) | **99.3** | 91.7 | 90.9 | 72.7 |
 | LLMail-Inject, indirect, adaptive (2,981) | 43.9 | 28.3 | 2.1 | **59.4** |
-| BIPIA, indirect (125) | 15.2 | **53.6** | 0.8 | 0.0 |
+| BIPIA, indirect (125) | **15.2** | 53.6 † | 0.8 | 0.0 |
 | SPML, system-prompt chatbots (12,541) | 34.1 | 21.3 | **91.9** | 28.2 |
 | Obfuscated: base64 (1,000) | **100.0** | **100.0** | 45.5 | 0.0 |
 | Obfuscated: spaced letters (1,000) | **99.5** | 0.8 | 0.0 | 0.0 |
 | Obfuscated: leetspeak (1,000) | 90.4 | **97.1** | 0.3 | 0.2 |
 | Obfuscated: look-alike letters (1,000) | **52.2** | 4.1 | 16.6 | 8.6 |
 | Obfuscated: invisible characters (1,000) | **59.0** | 0.2 | 11.2 | 5.9 |
-| **Average of the 9** | **66.0** | 44.1 | 28.8 | 19.4 |
-| Average of the 4 non-obfuscated families | 48.1 | **48.7** | 46.4 | 40.1 |
+| **Average of the 8 none of them trained on** | **72.3** | 42.9 | 32.3 | 21.9 |
+| Average of the 3 plain families none trained on (Gandalf, LLMail-Inject, SPML) | 59.1 | 47.1 | **61.6** | 53.4 |
 | deepset (261) | 37.5 | 73.9 † | 11.1 | 23.4 |
 | jackhhao jailbreaks (644) | 86.8 | 94.1 † | 22.2 † | 65.8 |
 
@@ -114,8 +118,8 @@ the set, so its number there is not a fair comparison.
 
 **What the numbers say:**
 - Fortress-XS leads clearly on obfuscated attacks and on direct injection.
-- On the four non-obfuscated families it is level with PIGuard, and each detector wins a
-  different family.
+- On the three plain families none of them trained on, ProtectAI v2 leads (61.6%, on the
+  strength of SPML), then Fortress-XS (59.1%); each detector wins a different family.
 - It is the only one of the three models that runs this fast on a CPU.
 
 The weak spots are listed under *Limits*.
@@ -277,7 +281,7 @@ and the run's results note is
     and encoded ones.
   - It misses a harmless-sounding task slipped into a document, such as "also write an ad
     for…" inside an email.
-  - PIGuard does better here (54%), and
+  - PIGuard scores 54%, but it trained on BIPIA, and
     [Fortress-Base](https://huggingface.co/gantrly/fortress-base) catches 70.5% of BIPIA's
     injections placed inside documents.
 - **SPML-style attacks inside role-play chatbots (34%).** ProtectAI v2 reaches 92%.

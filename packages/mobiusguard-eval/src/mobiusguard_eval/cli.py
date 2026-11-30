@@ -476,7 +476,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("score")
     p.add_argument("--suite", required=True)
-    p.add_argument("--detector", required=True, help=f"{', '.join(detectors.NAMES)}, or local:DIR")
+    every = ", ".join((*detectors.NAMES, *detectors.COMPARED))
+    p.add_argument("--detector", required=True, help=f"{every}, or local:DIR")
     p.add_argument("--out", required=True)
     p.add_argument("--device", default="cpu")
     p.add_argument("--batch-size", type=int, default=32)
@@ -491,7 +492,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", required=True)
 
     p = sub.add_parser("latency")
-    p.add_argument("--detector", required=True, choices=detectors.NAMES)
+    p.add_argument("--detector", required=True, choices=(*detectors.NAMES, *detectors.COMPARED))
     p.add_argument("--out", required=True)
     p.add_argument("--suite", help="needed for tfidf, which trains first")
     p.add_argument("--threads", type=int, default=0)

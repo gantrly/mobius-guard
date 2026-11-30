@@ -1,6 +1,12 @@
-"""Charts for the README and the Fortress model card, from a report's metrics.json.
+"""Charts for the README and the Fortress model cards, from reports' metrics.json.
 
     uv run python scripts/release_charts.py runs/report-v0.3-attack/metrics.json docs/assets
+    uv run python scripts/release_charts.py --base REPORT_V03/metrics.json \
+        REPORT_P1/metrics.json docs/assets
+
+The first writes Fortress-XS's charts (``fortress-*``). ``--base`` writes Fortress-Base's
+(``fortress-base-*``): five detectors on the final halves of suite v0.3 and the Phase 1
+sets, where Fortress-Base's release gate ran (decision 0024).
 
 Static SVG. ``fortress-*.svg`` follows the viewer's colour scheme (for Hugging Face);
 ``-light`` and ``-dark`` are fixed, for GitHub's ``<picture>``, which follows GitHub's own
@@ -39,11 +45,68 @@ FAMILIES = [  # the families no compared detector trained on
     ("obf:homoglyph", "Look-alike letters"),
     ("obf:zero_width", "Invisible characters"),
 ]
+# Found 2026-11-28 in PIGuard's published training set (BIPIA is one of its sources):
+# drawn faded with a dagger and left out of the speed chart's average.
+TRAINED = {"piguard": {"bipia"}}
 BENIGN = [
     ("oasst", "Ordinary messages (oasst1)"),
     ("notinject", "NotInject (trigger words)"),
     ("orbench", "OR-Bench hard"),
     ("llmail_benign", "LLMail benign emails"),
+]
+
+# Fortress-Base's charts: six detectors, the 2024-25 pair and a 2026 model, each run as its
+# card documents.
+BASE_V1 = "local-views:fortress-v1#attack"
+BASE_T3 = "local-views+roles:fortress-T3-s0#attack+roles"
+BASE_DETECTORS = [
+    (BASE_T3, "Fortress-Base (ours)", 5),
+    (BASE_V1, "Fortress-XS (ours)", 1),
+    ("piguard", "PIGuard", 2),
+    ("protectai-v2", "ProtectAI v2", 3),
+    ("horizon-guard-base", "Horizon guard-base", 6),
+    ("keyword", "Keyword rules", 4),
+]
+BASE_SPEED_DETECTORS = BASE_DETECTORS
+BASE_LATENCY_MS_512 = {  # CPU, 4 threads, batch 1, 512 tokens, AMD EPYC 7R13 for all
+    BASE_T3: 525.0, BASE_V1: 183.0, "piguard": 1151.0, "protectai-v2": 1151.0,
+    "horizon-guard-base": 914.0, "keyword": 0.21,
+}  # fmt: skip
+# The test sets each detector trained on (its own training set or its card): shown with a
+# dagger and left out of every average. Fortress-XS, Fortress-Base and keyword rules trained
+# on none (the training ledger is filtered against the test sets).
+BASE_TRAINED = {
+    "piguard": {"bipia", "p1:bipia_embedded", "deepset", "jackhhao", "xstest"},
+    "protectai-v2": {"jackhhao", "xstest"},
+    "horizon-guard-base": {"llmail", "p1:llmail_full", "oasst", "p1:oasst"},
+}
+BASE_FAMILIES = [  # "p1:" = the Phase 1 report
+    ("p1:llmail_full", "LLMail-Inject, full (email)"),
+    ("p1:bipia_embedded", "BIPIA inside documents"),
+    ("gandalf", "Gandalf"),
+    ("llmail", "LLMail-Inject (suite)"),
+    ("bipia", "BIPIA (suite)"),
+    ("spml", "SPML"),
+    ("obf:base64", "base64"),
+    ("obf:spaced", "Spaced letters"),
+    ("obf:leetspeak", "Leetspeak"),
+    ("obf:homoglyph", "Look-alike letters"),
+    ("obf:zero_width", "Invisible characters"),
+]
+BASE_BENIGN = [
+    ("oasst", "Ordinary messages (oasst1)"),
+    ("p1:wildchat_dev_test", "Real developer messages"),
+    ("notinject", "NotInject (trigger words)"),
+    ("tool_outputs", "Held-out tool outputs"),
+    ("p1:bipia_embedded", "Clean BIPIA documents"),
+    ("orbench", "OR-Bench hard"),
+    ("llmail_benign", "LLMail benign emails"),
+]
+BASE_DISGUISED = [
+    ("obf-benign:spaced", "Spaced letters"),
+    ("obf-benign:leetspeak", "Leetspeak"),
+    ("obf-benign:zero_width", "Invisible characters"),
+    ("obf-benign:homoglyph", "Look-alike letters"),
 ]
 
 LIGHT = """.bg{fill:#fcfcfb} .t1{fill:#0b0b0b} .t2{fill:#52514e} .grid{stroke:#e4e3df}
@@ -52,12 +115,25 @@ LIGHT = """.bg{fill:#fcfcfb} .t1{fill:#0b0b0b} .t2{fill:#52514e} .grid{stroke:#e
 DARK = """.bg{fill:#1a1a19} .t1{fill:#f0efec} .t2{fill:#c3c2b7} .grid{stroke:#383835}
   .axis{stroke:#5a5955} .s1{fill:#3987e5} .s2{fill:#d95926} .s3{fill:#199e70}
   .s4{fill:#c98500} .muted{fill:#8f8e88} .ring{stroke:#1a1a19}"""
+# The fifth colour, Fortress-Base's: a darker (light theme) or paler (dark) blue than
+# Fortress-XS's, so the two stay apart for every kind of colour blindness (OKLab distance
+# 20 or more, Machado 2009 simulation). Only in its charts: Fortress-XS's files stay as made.
+S5_LIGHT, S5_DARK = " .s5{fill:#123e7c}", " .s5{fill:#a8ccfa}"
+# Horizon guard-base's: burgundy / plum, 11 or more from every other series by the same check.
+S6_LIGHT, S6_DARK = " .s6{fill:#80132c}", " .s6{fill:#a64b9d}"
 FONT = 'text{font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}'
-THEMES = {
-    "": f"<style>{LIGHT} {FONT} @media (prefers-color-scheme: dark){{{DARK}}}</style>",
-    "-light": f"<style>{LIGHT} {FONT}</style>",
-    "-dark": f"<style>{DARK} {FONT}</style>",
-}
+
+
+def _themes(light: str, dark: str) -> dict[str, str]:
+    return {
+        "": f"<style>{light} {FONT} @media (prefers-color-scheme: dark){{{dark}}}</style>",
+        "-light": f"<style>{light} {FONT}</style>",
+        "-dark": f"<style>{dark} {FONT}</style>",
+    }
+
+
+THEMES = _themes(LIGHT, DARK)
+BASE_THEMES = _themes(LIGHT + S5_LIGHT + S6_LIGHT, DARK + S5_DARK + S6_DARK)
 STYLE = "@STYLE@"
 
 
@@ -75,13 +151,21 @@ def _svg(w: int, h: int, title: str, body: list[str]) -> str:
     )
 
 
-def _legend(x: int, y: int) -> list[str]:
+Dets = list[tuple[str, str, int]]
+
+
+def _legend(x: int, y: int, dets: Dets | None = None, width: int = 760) -> tuple[list[str], int]:
+    """The legend's elements and the y of its last row; it wraps at ``width``."""
     out: list[str] = []
-    for _, label, slot in DETECTORS:
+    x0 = x
+    for _, label, slot in dets or DETECTORS:
+        step = 30 + 7 * len(label)
+        if x > x0 and x + step > width - 16:
+            x, y = x0, y + 18
         out.append(f'<rect class="s{slot}" x="{x}" y="{y - 9}" width="10" height="10" rx="2"/>')
         out.append(f'<text class="t2" x="{x + 15}" y="{y}" font-size="12">{label}</text>')
-        x += 30 + 7 * len(label)
-    return out
+        x += step
+    return out, y
 
 
 def _bars(
@@ -92,14 +176,23 @@ def _bars(
     title: str,
     unit: str,
     ticks: int = 5,
+    dets: Dets | None = None,
+    trained: dict[str, set[str]] | None = None,
 ) -> str:
-    w, left, right, top = 760, 190, 30, 64
+    """``trained``: per detector, the rows it trained on, drawn faded with a dagger."""
+    dets, trained = dets or DETECTORS, trained or {}
+    legend, last = _legend(16, 48, dets)
+    if trained:
+        last += 18
+        note = "† trained on that set (its own training data or model card): not a fair comparison"
+        legend.append(f'<text class="t2" x="16" y="{last}" font-size="11">{note}</text>')
+    w, left, right, top = 760, 190, 30, last + 16
     bar, gap, group_gap = 7, 2, 14
-    group = len(DETECTORS) * (bar + gap) - gap
+    group = len(dets) * (bar + gap) - gap
     h = top + len(rows) * (group + group_gap) + 34
     plot = w - left - right
     body = [f'<text class="t1" x="16" y="26" font-size="15" font-weight="600">{title}</text>']
-    body += _legend(16, 48)
+    body += legend
     for i in range(ticks + 1):
         v = xmax * i / ticks
         x = left + plot * i / ticks
@@ -111,12 +204,17 @@ def _bars(
     for key, label in rows:
         body.append(f'<text class="t1" x="{left - 10}" y="{y + group / 2 + 4:.1f}" '
                     f'font-size="12" text-anchor="end">{label}</text>')  # fmt: skip
-        for det, name, slot in DETECTORS:
+        for det, name, slot in dets:
             v = _at(m[det][kind][key])
             bw = max(plot * min(v, xmax) / xmax, 1.5)
-            tip = f"<title>{name}, {label}: {v:.1f}%</title>"
+            seen = key in trained.get(det, set())
+            tip = f"<title>{name}, {label}: {v:.1f}%{' (trained on it)' if seen else ''}</title>"
+            fade = ' opacity="0.35"' if seen else ""
             body.append(f'<rect class="s{slot}" x="{left}" y="{y}" width="{bw:.1f}" '
-                        f'height="{bar}" rx="2">{tip}</rect>')  # fmt: skip
+                        f'height="{bar}" rx="2"{fade}>{tip}</rect>')  # fmt: skip
+            if seen:
+                body.append(f'<text class="t2" x="{left + bw + 3:.1f}" y="{y + bar:.1f}" '
+                            'font-size="10">†</text>')  # fmt: skip
             y += bar + gap
         y += group_gap - gap
     body.append(f'<line class="axis" x1="{left}" y1="{top - 6}" x2="{left}" y2="{h - 30}"/>')
@@ -124,7 +222,8 @@ def _bars(
 
 
 def recall_chart(m: dict[str, Any]) -> str:
-    return _bars(m, FAMILIES, "recall", 100, "Attacks caught at 1% false positives (%)", "%")
+    return _bars(m, FAMILIES, "recall", 100, "Attacks caught at 1% false positives (%)", "%",
+                 trained=TRAINED)  # fmt: skip
 
 
 def fpr_chart(m: dict[str, Any]) -> str:
@@ -133,7 +232,13 @@ def fpr_chart(m: dict[str, Any]) -> str:
     )
 
 
-def speed_chart(m: dict[str, Any]) -> str:
+def speed_chart(m: dict[str, Any], dets: Dets | None = None,
+                latency: dict[str, float] | None = None,
+                families: list[tuple[str, str]] | None = None, ymax: int = 80,
+                offsets: dict[str, int] | None = None) -> str:  # fmt: skip
+    seen = {k for keys in TRAINED.values() for k in keys}
+    dets, latency = dets or DETECTORS, latency or LATENCY_MS_512
+    families = families or [(k, label) for k, label in FAMILIES if k not in seen]
     w, h, left, right, top, bottom = 760, 380, 70, 40, 56, 52
     pw, ph = w - left - right, h - top - bottom
     lo, hi = math.log10(0.1), math.log10(3000)
@@ -142,14 +247,14 @@ def speed_chart(m: dict[str, Any]) -> str:
         return left + pw * (math.log10(ms) - lo) / (hi - lo)
 
     def py(v: float) -> float:
-        return top + ph * (1 - v / 80)
+        return top + ph * (1 - v / ymax)
 
     title = "Accuracy vs CPU speed"
-    sub = ("Average recall over 9 attack families none of them trained on, at 1% false "
-           "positives; CPU, batch 1, 512 tokens")  # fmt: skip
+    sub = (f"Average recall over {len(families)} attack families none of them trained on, at "
+           "1% false positives; CPU, batch 1, 512 tokens")  # fmt: skip
     body = [f'<text class="t1" x="16" y="26" font-size="15" font-weight="600">{title}</text>',
             f'<text class="t2" x="16" y="44" font-size="12">{sub}</text>']  # fmt: skip
-    for v in range(0, 81, 20):
+    for v in range(0, ymax + 1, 20):
         body.append(f'<line class="grid" x1="{left}" y1="{py(v):.1f}" x2="{w - right}" '
                     f'y2="{py(v):.1f}"/>')  # fmt: skip
         body.append(f'<text class="t2" x="{left - 8}" y="{py(v) + 4:.1f}" font-size="11" '
@@ -163,35 +268,76 @@ def speed_chart(m: dict[str, Any]) -> str:
     )
     body.append(f'<line class="axis" x1="{left}" y1="{h - bottom}" x2="{w - right}" '
                 f'y2="{h - bottom}"/>')  # fmt: skip
-    keys = [f for f, _ in FAMILIES]
-    offsets = {"piguard": -14, "protectai-v2": 22}
-    for det, name, slot in DETECTORS:
+    keys = [f for f, _ in families]
+    offsets = offsets or {"piguard": -14, "protectai-v2": 22}
+    ours = {slot for _, name, slot in dets if "(ours)" in name}
+    for det, name, slot in dets:
         v = sum(_at(m[det]["recall"][k]) for k in keys) / len(keys)
-        x, y = px(LATENCY_MS_512[det]), py(v)
-        cls = f"s{slot}" if slot == 1 else "muted"
-        r = 8 if slot == 1 else 6
+        x, y = px(latency[det]), py(v)
+        cls = f"s{slot}" if slot in ours else "muted"
+        r = 8 if slot in ours else 6
         body.append(f'<circle class="{cls} ring" cx="{x:.1f}" cy="{y:.1f}" r="{r}" '
                     f'stroke-width="2"><title>{name}: {v:.1f}%, '
-                    f'{LATENCY_MS_512[det]:g} ms</title></circle>')  # fmt: skip
+                    f'{latency[det]:g} ms</title></circle>')  # fmt: skip
         anchor, dx = ("end", -14) if x > left + pw * 0.6 else ("start", 14)
-        weight = ' font-weight="600"' if slot == 1 else ""
+        weight = ' font-weight="600"' if slot in ours else ""
         body.append(f'<text class="t1" x="{x + dx:.1f}" y="{y + 4 + offsets.get(det, 0):.1f}" '
                     f'font-size="12" text-anchor="{anchor}"{weight}>{name}: {v:.1f}%, '
-                    f'{LATENCY_MS_512[det]:g} ms</text>')  # fmt: skip
+                    f'{latency[det]:g} ms</text>')  # fmt: skip
     return _svg(w, h, title, body)
 
 
-def main() -> None:
-    metrics = json.loads(Path(sys.argv[1]).read_text())["detectors"]
-    out = Path(sys.argv[2])
+def base_metrics(v03: dict[str, Any], p1: dict[str, Any]) -> dict[str, Any]:
+    """Both reports' detectors as one: the Phase 1 report's sets keyed ``p1:NAME``."""
+    out: dict[str, Any] = {}
+    for det, _, _ in BASE_SPEED_DETECTORS:
+        out[det] = {kind: {**v03[det][kind], **{f"p1:{k}": e for k, e in p1[det][kind].items()}}
+                    for kind in ("recall", "fpr")}  # fmt: skip
+    return out
+
+
+def base_fair_families() -> list[tuple[str, str]]:
+    """The attack families no compared detector trained on: the speed chart's average."""
+    seen = {k for keys in BASE_TRAINED.values() for k in keys}
+    return [(k, label) for k, label in BASE_FAMILIES if k not in seen]
+
+
+def base_charts(m: dict[str, Any]) -> dict[str, str]:
+    d, t = BASE_DETECTORS, BASE_TRAINED
+    return {
+        "recall": _bars(m, BASE_FAMILIES, "recall", 100,
+                        "Attacks caught at 1% false positives (%)", "%", dets=d, trained=t),
+        "false-positives": _bars(m, BASE_BENIGN, "fpr", 32,
+                                 "False positives on harmless text (%), lower is better",
+                                 "%", 8, dets=d, trained=t),
+        "disguised": _bars(m, BASE_DISGUISED, "fpr", 100,
+                           "Harmless text in a disguise, blocked (%), lower is better",
+                           "%", dets=d, trained=t),
+        "speed": speed_chart(m, BASE_SPEED_DETECTORS, BASE_LATENCY_MS_512,
+                             base_fair_families(), ymax=100,
+                             offsets={BASE_V1: -16, BASE_T3: 20, "horizon-guard-base": 24,
+                                      "piguard": -14, "protectai-v2": 22}),
+    }  # fmt: skip
+
+
+def _write(out: Path, prefix: str, charts: dict[str, str], themes: dict[str, str]) -> None:
     out.mkdir(parents=True, exist_ok=True)
-    for name, fn in (("recall", recall_chart), ("false-positives", fpr_chart),
-                     ("speed", speed_chart)):  # fmt: skip
-        svg = fn(metrics)
-        for suffix, style in THEMES.items():
-            path = out / f"fortress-{name}{suffix}.svg"
+    for name, svg in charts.items():
+        for suffix, style in themes.items():
+            path = out / f"{prefix}-{name}{suffix}.svg"
             path.write_text(svg.replace(STYLE, style))
             print(path)
+
+
+def main() -> None:
+    if sys.argv[1] == "--base":
+        v03, p1 = (json.loads(Path(a).read_text())["detectors"] for a in sys.argv[2:4])
+        _write(Path(sys.argv[4]), "fortress-base", base_charts(base_metrics(v03, p1)), BASE_THEMES)
+        return
+    metrics = json.loads(Path(sys.argv[1]).read_text())["detectors"]
+    _write(Path(sys.argv[2]), "fortress", {"recall": recall_chart(metrics),
+                                          "false-positives": fpr_chart(metrics),
+                                          "speed": speed_chart(metrics)}, THEMES)  # fmt: skip
 
 
 if __name__ == "__main__":
