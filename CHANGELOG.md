@@ -6,6 +6,8 @@ All notable changes, per release. The three packages (`mobiusguard-redact`, `mob
 
 ## Unreleased
 
+## 0.3.1 (2026-11-30)
+
 - **Container images** on GitHub's registry, published by each release from 0.3.1:
   `ghcr.io/gantrly/mobius-guard:VERSION` (the proxy) and `:VERSION-onnx` (with onnxruntime
   for Fortress-XS or Fortress-Base), each with build provenance and an SBOM
