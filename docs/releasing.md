@@ -29,6 +29,11 @@ For maintainers. The three packages are released together, with one version, fro
 
 No PyPI token is stored anywhere: the workflow proves who it is with GitHub's OIDC token.
 
+4. **The container images** (from 0.3.1): the release pushes `ghcr.io/gantrly/mobius-guard`
+   with the workflow's own token, so nothing is stored. After the first push, open the
+   package on GitHub (organisation → Packages → mobius-guard → Package settings) and set
+   its visibility to public; later releases keep it.
+
 ## Each release
 
 A release is a pull request; merging it starts the release, and nothing reaches PyPI until
@@ -49,7 +54,9 @@ you approve it.
    tests the wheels in a clean environment, attests where they were built, then waits:
    approve the three `pypi-*` deployments in the one *Review deployments* dialog. If an
    upload fails, re-run the failed job: files already on PyPI are skipped.
-7. The last job creates the GitHub release: the changelog entry, install lines, the
+7. The container job pushes the two images to `ghcr.io/gantrly/mobius-guard` (the version
+   tag and `latest`, and the same with `-onnx` / `onnx`), each with provenance and an SBOM.
+8. The last job creates the GitHub release: the changelog entry, install lines, the
    generated list of merged pull requests (grouped by label, `.github/release.yml`) and the
    wheels and sdists. Two more files carry the build provenance:
    `mobius-guard-vX.Y.Z.sigstore.json` (the Sigstore bundle) and `….intoto.jsonl` (its

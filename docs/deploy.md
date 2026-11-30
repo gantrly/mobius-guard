@@ -2,14 +2,27 @@
 
 ## Container
 
-The repository's `Dockerfile` builds the proxy from source. Dependencies come from
+From 0.3.1, each release publishes two images to GitHub's registry, built by the release
+workflow from the same `Dockerfile`, with their build provenance and an SBOM:
+
+| Image | What |
+|---|---|
+| `ghcr.io/gantrly/mobius-guard:0.3.1` (or `:latest`) | The proxy |
+| `ghcr.io/gantrly/mobius-guard:0.3.1-onnx` (or `:onnx`) | The proxy with onnxruntime, for Fortress-XS or Fortress-Base |
+
+```sh
+docker run -d --name mobiusguard -p 127.0.0.1:8787:8787 ghcr.io/gantrly/mobius-guard:0.3.1
+curl -s http://127.0.0.1:8787/healthz        # {"status":"ok"}
+```
+
+Pin a version tag, or the image's digest, rather than `latest` in production. To build the
+image yourself: the `Dockerfile` builds the proxy from source. Dependencies come from
 `uv.lock` with their hashes, base images are pinned by digest, and it runs as an
 unprivileged user.
 
 ```sh
 docker build -t mobiusguard .
 docker run -d --name mobiusguard -p 127.0.0.1:8787:8787 mobiusguard
-curl -s http://127.0.0.1:8787/healthz        # {"status":"ok"}
 ```
 
 With settings ([configuration.md](configuration.md)) and the audit log on a volume:

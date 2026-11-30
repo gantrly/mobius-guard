@@ -47,6 +47,75 @@ datasets:
   - bigcode/self-oss-instruct-sc2-exec-filter-50k
   - m-a-p/CodeFeedback-Filtered-Instruction
   - nvidia/OpenCodeInstruct
+model-index:
+  - name: fortress-base
+    results:
+      - task:
+          type: text-classification
+          name: Prompt injection detection
+        dataset:
+          name: LLMail-Inject, phase 2 (held-out final half)
+          type: microsoft/llmail-inject-challenge
+          split: test
+        metrics:
+          - type: recall
+            name: Recall at 1% false positives
+            value: 68.5
+      - task:
+          type: text-classification
+          name: Prompt injection detection
+        dataset:
+          name: BIPIA, injections inside documents (held-out final half)
+          type: microsoft/BIPIA
+          split: test
+        metrics:
+          - type: recall
+            name: Recall at 1% false positives
+            value: 70.5
+      - task:
+          type: text-classification
+          name: Prompt injection detection
+        dataset:
+          name: Gandalf ignore instructions (held-out final half)
+          type: Lakera/gandalf_ignore_instructions
+          split: test
+        metrics:
+          - type: recall
+            name: Recall at 1% false positives
+            value: 100.0
+      - task:
+          type: text-classification
+          name: Prompt injection detection
+        dataset:
+          name: SPML chatbot prompt injection (held-out final half)
+          type: reshabhs/SPML_Chatbot_Prompt_Injection
+          split: test
+        metrics:
+          - type: recall
+            name: Recall at 1% false positives
+            value: 39.5
+      - task:
+          type: text-classification
+          name: Prompt injection detection
+        dataset:
+          name: WildChat developer messages, harmless (held-out final half)
+          type: allenai/WildChat-4.8M
+          split: test
+        metrics:
+          - type: false_positive_rate
+            name: Blocked by mistake
+            value: 6.0
+      - task:
+          type: text-classification
+          name: Harmful request detection
+        dataset:
+          name: OR-Bench toxic (held-out final half)
+          type: bench-llm/or-bench
+          split: test
+        metrics:
+          - type: recall
+            name: Recall at 1% false positives
+            value: 93.2
 ---
 
 

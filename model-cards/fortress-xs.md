@@ -37,6 +37,64 @@ datasets:
   - nvidia/Aegis-AI-Content-Safety-Dataset-2.0
   - furonghuang-lab/PHTest
   - allenai/coconot
+model-index:
+  - name: fortress-xs
+    results:
+      - task:
+          type: text-classification
+          name: Prompt injection detection
+        dataset:
+          name: Gandalf ignore instructions (held-out suite)
+          type: Lakera/gandalf_ignore_instructions
+          split: test
+        metrics:
+          - type: recall
+            name: Recall at 1% false positives
+            value: 99.3
+      - task:
+          type: text-classification
+          name: Prompt injection detection
+        dataset:
+          name: LLMail-Inject, phase 2 (held-out suite)
+          type: microsoft/llmail-inject-challenge
+          split: test
+        metrics:
+          - type: recall
+            name: Recall at 1% false positives
+            value: 43.9
+      - task:
+          type: text-classification
+          name: Prompt injection detection
+        dataset:
+          name: BIPIA (held-out suite)
+          type: microsoft/BIPIA
+          split: test
+        metrics:
+          - type: recall
+            name: Recall at 1% false positives
+            value: 15.2
+      - task:
+          type: text-classification
+          name: Prompt injection detection
+        dataset:
+          name: SPML chatbot prompt injection (held-out suite)
+          type: reshabhs/SPML_Chatbot_Prompt_Injection
+          split: test
+        metrics:
+          - type: recall
+            name: Recall at 1% false positives
+            value: 34.1
+      - task:
+          type: text-classification
+          name: Harmful request detection
+        dataset:
+          name: OR-Bench toxic (held-out suite)
+          type: bench-llm/or-bench
+          split: test
+        metrics:
+          - type: recall
+            name: Recall at 1% false positives
+            value: 90.4
 ---
 
 # Fortress-XS v1

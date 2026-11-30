@@ -6,6 +6,30 @@ All notable changes, per release. The three packages (`mobiusguard-redact`, `mob
 
 ## Unreleased
 
+- **Container images** on GitHub's registry, published by each release from 0.3.1:
+  `ghcr.io/gantrly/mobius-guard:VERSION` (the proxy) and `:VERSION-onnx` (with onnxruntime
+  for Fortress-XS or Fortress-Base), each with build provenance and an SBOM
+  ([deploy.md](docs/deploy.md)).
+- **Fortress-Base against other detectors**
+  ([results](docs/results/2026-11-30-fortress-base-comparison.md)): on the final halves,
+  next to Fortress-XS, PIGuard, ProtectAI v2, Horizon-Labs guard-base and keyword rules.
+  Fortress-Base catches the most injections inside emails (68.5%) and documents (70.5%)
+  among the detectors that did not train on them, blocks 6.0% of real developer messages
+  and at most 3.4% of harmless disguised text. The README, the model cards and this page
+  show one comparison for both Fortress models.
+- **Corrected: Fortress-XS's comparison.** PIGuard trained on BIPIA's training split (it is
+  in PIGuard's published training set), so its BIPIA score is marked and the averages use
+  the 8 families none of the detectors trained on: Fortress-XS 72.3%, PIGuard 42.9%,
+  ProtectAI v2 32.3% (previously 66.0%, 44.1% and 28.8% over 9). "Level with PIGuard on
+  the non-obfuscated families" no longer holds: on the three plain families none trained
+  on, ProtectAI v2 leads.
+- **Evaluation:** `horizon-guard-base` as a comparison-only detector, run in 2,048-token
+  windows as its card says; `scripts/release_charts.py --base` for Fortress-Base's charts,
+  with trained-on sets marked; `docs/datasets.md` lists what each compared detector
+  trained on.
+- **Demo:** the in-browser demo runs Fortress-Base as well as Fortress-XS, with the text's
+  role (a user's message, or a document or tool output) as Mobius Guard passes it.
+
 ## 0.3.0 (2026-11-28)
 
 - **Fortress-Base** ([model card](https://huggingface.co/gantrly/fortress-base),
