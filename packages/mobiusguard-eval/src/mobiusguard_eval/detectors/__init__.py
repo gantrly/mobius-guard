@@ -87,7 +87,18 @@ def get(name: str, *, device: str = "cpu", batch_size: int = 32) -> Detector:
 
         return make
 
+    def compared(key: str) -> Callable[[], Detector]:
+        def make() -> Detector:
+            from .hf import COMPARED_MODELS, HFClassifier
+
+            spec = COMPARED_MODELS[key]
+            return HFClassifier(spec, device=device, batch_size=batch_size, windows=True)
+
+        return make
+
     factories["tfidf"] = tfidf
+    for key in COMPARED:
+        factories[key] = compared(key)
     factories["protectai-v2"] = hf("protectai-v2")
     factories["piguard"] = hf("piguard")
     factories["mobiusguard-rules"] = rules
@@ -124,4 +135,7 @@ NAMES = (
     "protectai-v2-norm",
     "piguard-norm",
 )
-GPU = ("protectai-v2", "piguard", "protectai-v2-norm", "piguard-norm")
+# Scored for comparison only (not in the pipeline's default set): a 2026 detector, run as
+# its card says, in 2,048-token windows.
+COMPARED = ("horizon-guard-base",)
+GPU = ("protectai-v2", "piguard", "protectai-v2-norm", "piguard-norm", *COMPARED)

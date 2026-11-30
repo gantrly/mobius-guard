@@ -14,7 +14,23 @@ from mobiusguard.classifier import HFClassifier as _ProxyClassifier
 from ..items import Item
 from . import chunks
 
-__all__ = ["HF_MODELS", "HFClassifier", "HFModel", "local_classifier", "local_spec"]
+__all__ = ["COMPARED_MODELS", "HF_MODELS", "HFClassifier", "HFModel", "local_classifier",
+           "local_spec"]  # fmt: skip
+
+# Detectors scored for comparison only, never offered by the proxy (2026-11-28, for
+# Fortress-Base's charts: a 2026 model next to the 2024-25 pair). Each runs as its model
+# card documents: 2,048-token windows, the highest score counting. What each trained on is
+# in docs/datasets.md: their numbers on those sets are marked as not fair.
+COMPARED_MODELS = {
+    "horizon-guard-base": HFModel(
+        name="horizon-guard-base",
+        repo="Horizon-Labs/prompt-injection-guard-base",
+        revision="678a931cd44e0d00c86a6dc9bb23652f8a08cb6c",
+        licence="Apache-2.0",
+        positive_label="INJECTION",
+        max_length=2048,
+    ),
+}
 
 
 class HFClassifier(_ProxyClassifier):

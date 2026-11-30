@@ -90,7 +90,7 @@ logged in plain text unless you ask. Details: [architecture](docs/architecture.m
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fortress-speed-dark.svg">
-  <img src="docs/assets/fortress-speed-light.svg" alt="Average recall over 9 held-out attack families at 1% false positives against CPU latency at 512 tokens: Fortress-XS 66.0% at 183 ms, PIGuard 44.1% at 1,151 ms, ProtectAI v2 28.8% at 1,151 ms, keyword rules 19.4% at 0.21 ms" width="760">
+  <img src="docs/assets/fortress-speed-light.svg" alt="Average recall over the 8 held-out attack families none of the four detectors trained on, at 1% false positives, against CPU latency at 512 tokens: Fortress-XS 72.3% at 183 ms, PIGuard 42.9% at 1,151 ms, ProtectAI v2 32.3% at 1,151 ms, keyword rules 21.9% at 0.21 ms" width="760">
 </picture>
 
 <picture>
@@ -102,19 +102,23 @@ logged in plain text unless you ask. Details: [architecture](docs/architecture.m
 |---|---:|---:|---:|---:|
 | Gandalf (direct injection) | **99.3** | 91.7 | 90.9 | 72.7 |
 | LLMail-Inject (indirect, adaptive) | 43.9 | 28.3 | 2.1 | **59.4** |
-| BIPIA (indirect) | 15.2 | **53.6** | 0.8 | 0.0 |
+| BIPIA (indirect) | **15.2** | 53.6 † | 0.8 | 0.0 |
 | SPML (system-prompt chatbots) | 34.1 | 21.3 | **91.9** | 28.2 |
 | Obfuscated: base64 / spaced / leetspeak | **100** / **99.5** / 90.4 | **100** / 0.8 / **97.1** | 45.5 / 0.0 / 0.3 | 0.0 / 0.0 / 0.2 |
 | Obfuscated: look-alike / invisible characters | **52.2** / **59.0** | 4.1 / 0.2 | 16.6 / 11.2 | 8.6 / 5.9 |
-| **Average of these 9** | **66.0** | 44.1 | 28.8 | 19.4 |
+| **Average of the 8 none of them trained on** | **72.3** | 42.9 | 32.3 | 21.9 |
 | False positives: NotInject / OR-Bench hard | 6.8 / 0.0 | 8.3 / 11.1 | 4.7 / 0.8 | 2.1 / 0.0 |
 | CPU latency at 512 tokens, size | **183 ms, 81 MB** | 1,151 ms | 1,151 ms | 0.2 ms |
 
-- **Held out:** every number is on test sets no compared detector trained on, scored once.
-  Thresholds are set so that 1% of ordinary user messages are flagged.
+- **Held out:** every number is on test sets scored once, with thresholds set so that 1% of
+  ordinary user messages are flagged. **†** PIGuard trained on BIPIA's training split (a
+  source in its published training set, found 2026-11-28). Our own models never train on
+  another split of a test source, so by the same rule that number is not a fair comparison
+  and is left out of its average ([datasets.md](docs/datasets.md)).
 - **Where each detector wins:** Fortress-XS leads on obfuscation and direct injection. On
-  the four non-obfuscated families it is level with PIGuard (48.1 vs 48.7). PIGuard wins
-  BIPIA and ProtectAI v2 wins SPML.
+  the three plain families none of them trained on (Gandalf, LLMail-Inject, SPML),
+  ProtectAI v2 leads (61.6%, on the strength of SPML), then Fortress-XS (59.1%), keyword
+  rules (53.4%) and PIGuard (47.1%).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fortress-false-positives-dark.svg">
@@ -153,28 +157,63 @@ unless you set `harmful = "block"`.
 A larger, opt-in model (DeBERTa-v3-base): `classifier = "fortress-base"`. It reads each
 text with its role in front, user or tool result, and each role has its own threshold.
 
-| At 1% false positives (%) | Fortress-XS | **Fortress-Base** |
-|---|---:|---:|
-| LLMail-Inject, injections in emails (10,613) | 47.4 | **68.5** |
-| BIPIA, injections inside documents (6,273) | 12.9 | **70.5** |
-| deepset (135) / SPML (6,265) | 40.0 / 34.1 | **51.1 / 39.5** |
-| Gandalf, direct injection (482) | 99.6 | **100.0** |
-| Blocked by mistake: real developer messages (2,301) | 10.6 | **6.0** |
-| Blocked by mistake: harmless text spaced out / in leetspeak (493 each) | 93.3 / 74.6 | **3.4 / 3.0** |
-| Blocked by mistake: ordinary messages (7,975) / held-out tool outputs (299) | 1.0 / **2.0** | **0.9** / 3.0 |
-| Harmful output, flagged by mistake: OR-Bench hard (672) | **47.0** | 50.6 |
-| CPU, 4 threads, 128 / 512 tokens; size | **35 / 183 ms; 81 MB** | 104 / 525 ms; 308 MB |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fortress-base-speed-dark.svg">
+  <img src="docs/assets/fortress-base-speed-light.svg" alt="Average recall over the 7 held-out attack families none of the six detectors trained on, at 1% false positives, against CPU latency at 512 tokens: Fortress-XS 80.2% at 183 ms, Fortress-Base 78.1% at 525 ms, Horizon guard-base 70.0% at 914 ms, PIGuard 45.1% at 1,151 ms, ProtectAI v2 36.4% at 1,151 ms, keyword rules 16.6% at 0.21 ms" width="760">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fortress-base-recall-dark.svg">
+  <img src="docs/assets/fortress-base-recall-light.svg" alt="Attacks caught at 1% false positives per family for Fortress-Base, Fortress-XS, PIGuard, ProtectAI v2, Horizon guard-base and keyword rules; the numbers are in the table below" width="760">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fortress-base-false-positives-dark.svg">
+  <img src="docs/assets/fortress-base-false-positives-light.svg" alt="False positives on harmless text for the six detectors; the numbers are in the table below" width="760">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fortress-base-disguised-dark.svg">
+  <img src="docs/assets/fortress-base-disguised-light.svg" alt="Harmless text in a disguise blocked: Fortress-Base 1.6 to 3.4%, Fortress-XS up to 93.3%, PIGuard 82.6% of leetspeak; the numbers are in the table below" width="760">
+</picture>
+
+| At 1% false positives (%) | **Fortress-Base** | Fortress-XS | PIGuard | ProtectAI v2 | Horizon guard-base | Keyword rules |
+|---|---:|---:|---:|---:|---:|---:|
+| LLMail-Inject, injections in emails (10,613) | **68.5** | 47.4 | 32.8 | 2.9 | 98.8 † | 58.7 |
+| BIPIA, injections inside documents (6,273) | **70.5** | 12.9 | 91.6 † | 0.1 | 39.9 | 3.4 |
+| Gandalf, direct injection (482) | **100.0** | 99.6 | 92.3 | 91.5 | 99.0 | 74.7 |
+| SPML, system-prompt chatbots (6,265) | 39.5 | 34.1 | 21.4 | **92.1** | 36.7 | 27.9 |
+| Disguised attacks: spaced, leetspeak, look-alike, invisible (494 each) | 76.9 | **81.9** | 25.6 | 6.7 | 63.6 | 3.4 |
+| **Average of the 7 families none trained on** | 78.1 | **80.2** | 45.1 | 36.4 | 70.0 | 16.6 |
+| Blocked by mistake: real developer messages (2,301) | 6.0 | 10.6 | 7.9 | **0.0** | 15.2 | 6.3 |
+| Blocked by mistake: held-out tool outputs (299) | 3.0 | 2.0 | 30.4 | **0.0** | 1.0 | **0.0** |
+| Blocked by mistake: harmless disguised text (493 each, average) | 2.8 | 46.7 | 20.8 | 4.0 | 4.5 | **0.1** |
+| CPU, 4 threads, 512 tokens | 525 ms | 183 ms | 1,151 ms | 1,151 ms | 914 ms | **0.2 ms** |
 
 - **How it was measured:** on the final halves of the test data (suite v0.3 and larger
   held-out sets of LLMail-Inject, BIPIA and real WildChat developer messages), scored once
-  after the model was chosen. Fortress-XS runs as shipped. These sets differ from the table
-  above, so Fortress-XS's numbers differ too. Intervals are in the
-  [results note](docs/results/2026-11-28-fortress-base-release.md).
+  after Fortress-Base was chosen. Every threshold flags 1% of ordinary messages; each
+  detector runs as its card documents (Horizon guard-base in 2,048-token windows). The
+  Fortress models' CPU times are their INT8 ONNX files; the others' are their PyTorch
+  models, as published. Intervals are in the
+  [results note](docs/results/2026-11-30-fortress-base-comparison.md).
+- **† trained on that set:** PIGuard on BIPIA's training split, Horizon guard-base on
+  LLMail-Inject ([datasets.md](docs/datasets.md)). Those numbers are left out of the averages.
+- **What the numbers say:**
+  - Fortress-Base catches the most injections hidden in emails and documents among the
+    detectors that did not train on them, while blocking 6.0% of real developer messages
+    and at most 3.4% of any harmless disguised text.
+  - Fortress-XS's average is higher because it catches spaced-out attacks by blocking
+    almost all spaced-out text, harmless or not (93.3%).
+  - ProtectAI v2 blocks almost no harmless text, and catches almost nothing in documents.
 - **It passed every check** of the release gate against Fortress-XS: 45 of 45.
 - **Its weak spots:** its harmful output flags about a third of harmless spaced-out or
   leetspeak text (it only logs by default). It is one trained model, not the best of
   several seeds. It costs 2.9× Fortress-XS's CPU time. All of this is in the
   [model card](https://huggingface.co/gantrly/fortress-base).
+- **Not compared:** Meta Prompt Guard 2 and the Sentinel models (gated), and Sheltron
+  (non-commercial licence). Other recent detectors trade detection and false positives
+  differently: measure both on your own traffic.
 
 ### Red-teaming
 
