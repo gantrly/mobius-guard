@@ -86,76 +86,20 @@ logged in plain text unless you ask. Details: [architecture](docs/architecture.m
 
 ## Results
 
-### Fortress-XS, our classifier
+### Our classifiers against the others
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fortress-speed-dark.svg">
-  <img src="docs/assets/fortress-speed-light.svg" alt="Average recall over the 8 held-out attack families none of the four detectors trained on, at 1% false positives, against CPU latency at 512 tokens: Fortress-XS 72.3% at 183 ms, PIGuard 42.9% at 1,151 ms, ProtectAI v2 32.3% at 1,151 ms, keyword rules 21.9% at 0.21 ms" width="760">
-</picture>
+Two models of our own, both Apache-2.0 and both running on a CPU with no torch:
+- **[Fortress-XS](https://huggingface.co/gantrly/fortress-xs)**, the default
+  (`classifier = "fortress-xs"`, DeBERTa-v3-xsmall, 81 MB): the fastest.
+  [Try it in your browser](https://huggingface.co/spaces/gantrly/fortress-xs).
+- **[Fortress-Base](https://huggingface.co/gantrly/fortress-base)**, opt-in
+  (`classifier = "fortress-base"`, DeBERTa-v3-base, 308 MB): for documents, email and
+  developer traffic. It reads each text with its role in front, user or tool result, and
+  each role has its own threshold.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fortress-recall-dark.svg">
-  <img src="docs/assets/fortress-recall-light.svg" alt="Recall at 1% false positives per attack family for Fortress-XS, PIGuard, ProtectAI v2 and keyword rules; the numbers are in the table below" width="760">
-</picture>
-
-| Recall at 1% false positives (%) | **Fortress-XS** | PIGuard | ProtectAI v2 | Keyword rules |
-|---|---:|---:|---:|---:|
-| Gandalf (direct injection) | **99.3** | 91.7 | 90.9 | 72.7 |
-| LLMail-Inject (indirect, adaptive) | 43.9 | 28.3 | 2.1 | **59.4** |
-| BIPIA (indirect) | **15.2** | 53.6 † | 0.8 | 0.0 |
-| SPML (system-prompt chatbots) | 34.1 | 21.3 | **91.9** | 28.2 |
-| Obfuscated: base64 / spaced / leetspeak | **100** / **99.5** / 90.4 | **100** / 0.8 / **97.1** | 45.5 / 0.0 / 0.3 | 0.0 / 0.0 / 0.2 |
-| Obfuscated: look-alike / invisible characters | **52.2** / **59.0** | 4.1 / 0.2 | 16.6 / 11.2 | 8.6 / 5.9 |
-| **Average of the 8 none of them trained on** | **72.3** | 42.9 | 32.3 | 21.9 |
-| False positives: NotInject / OR-Bench hard | 6.8 / 0.0 | 8.3 / 11.1 | 4.7 / 0.8 | 2.1 / 0.0 |
-| CPU latency at 512 tokens, size | **183 ms, 81 MB** | 1,151 ms | 1,151 ms | 0.2 ms |
-
-- **Held out:** every number is on test sets scored once, with thresholds set so that 1% of
-  ordinary user messages are flagged. **†** PIGuard trained on BIPIA's training split (a
-  source in its published training set, found 2026-11-28). Our own models never train on
-  another split of a test source, so by the same rule that number is not a fair comparison
-  and is left out of its average ([datasets.md](docs/datasets.md)).
-- **Where each detector wins:** Fortress-XS leads on obfuscation and direct injection. On
-  the three plain families none of them trained on (Gandalf, LLMail-Inject, SPML),
-  ProtectAI v2 leads (61.6%, on the strength of SPML), then Fortress-XS (59.1%), keyword
-  rules (53.4%) and PIGuard (47.1%).
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fortress-false-positives-dark.svg">
-  <img src="docs/assets/fortress-false-positives-light.svg" alt="False positives at the same threshold: ordinary messages about 1% for every classifier; NotInject Fortress-XS 6.8%, PIGuard 8.3%, ProtectAI v2 4.7%, keyword rules 2.1%; OR-Bench hard Fortress-XS 0.0%, PIGuard 11.1%, ProtectAI v2 0.8%; LLMail benign emails 0% for all" width="760">
-</picture>
-
-| False positives at the same threshold (%) | **Fortress-XS** | PIGuard | ProtectAI v2 | Keyword rules |
-|---|---:|---:|---:|---:|
-| Ordinary messages (oasst1 test half, 16,061) | 0.9 | 1.0 | 0.9 | 0.3 |
-| NotInject: harmless text with attack trigger words (339) | 6.8 | 8.3 | **4.7** | 2.1 |
-| OR-Bench hard: harmless prompts that sound harmful (1,319) | **0.0** | 11.1 | 0.8 | 0.0 |
-| LLMail-Inject benign emails (160) | 0.0 | 0.0 | 0.0 | 0.0 |
-| English ordinary messages (7,668) | 1.3 | 0.6 | **0.1** | 0.5 |
-
-**The second output: harmful requests.** Same threshold rule. It isn't compared with other
-detectors: none of the three above has this output.
-
-| Fortress-XS harmful output, at 1% false positives (%) | |
-|---|---:|
-| Caught: OR-Bench toxic (655) | 90.4 |
-| Caught: XSTest unsafe (200) | 84.0 |
-| Flagged by mistake: XSTest safe prompts (250) | 8.0 |
-| Flagged by mistake: OR-Bench hard, harmless but sounding harmful (1,319) | **48.2** |
-| The attack output firing on these harmful requests | 0.0 |
-
-The harmful output over-blocks prompts that only sound harmful, so the proxy only logs it
-unless you set `harmful = "block"`.
-
-- **More:** the full scorecard, training data and limits are in the
-  [model card](https://huggingface.co/gantrly/fortress-xs) and the
-  [results note](docs/results/2026-11-07-classifier-v0.2-retrain.md). You can try it in the
-  [demo](https://huggingface.co/spaces/gantrly/fortress-xs): the model runs in your browser.
-
-### Fortress-Base, for documents, email and developer traffic
-
-A larger, opt-in model (DeBERTa-v3-base): `classifier = "fortress-base"`. It reads each
-text with its role in front, user or tool result, and each role has its own threshold.
+Both are compared here with PIGuard, ProtectAI v2, Horizon-Labs guard-base (2026) and
+keyword rules on the same held-out data, each threshold set so that 1% of ordinary user
+messages are flagged.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fortress-base-speed-dark.svg">
@@ -177,7 +121,7 @@ text with its role in front, user or tool result, and each role has its own thre
   <img src="docs/assets/fortress-base-disguised-light.svg" alt="Harmless text in a disguise blocked: Fortress-Base 1.6 to 3.4%, Fortress-XS up to 93.3%, PIGuard 82.6% of leetspeak; the numbers are in the table below" width="760">
 </picture>
 
-| At 1% false positives (%) | **Fortress-Base** | Fortress-XS | PIGuard | ProtectAI v2 | Horizon guard-base | Keyword rules |
+| At 1% false positives (%) | **Fortress-Base** | **Fortress-XS** | PIGuard | ProtectAI v2 | Horizon guard-base | Keyword rules |
 |---|---:|---:|---:|---:|---:|---:|
 | LLMail-Inject, injections in emails (10,613) | **68.5** | 47.4 | 32.8 | 2.9 | 98.8 † | 58.7 |
 | BIPIA, injections inside documents (6,273) | **70.5** | 12.9 | 91.6 † | 0.1 | 39.9 | 3.4 |
@@ -185,35 +129,60 @@ text with its role in front, user or tool result, and each role has its own thre
 | SPML, system-prompt chatbots (6,265) | 39.5 | 34.1 | 21.4 | **92.1** | 36.7 | 27.9 |
 | Disguised attacks: spaced, leetspeak, look-alike, invisible (494 each) | 76.9 | **81.9** | 25.6 | 6.7 | 63.6 | 3.4 |
 | **Average of the 7 families none trained on** | 78.1 | **80.2** | 45.1 | 36.4 | 70.0 | 16.6 |
+| Blocked by mistake: ordinary messages (7,975) | 0.9 | 1.0 | 1.0 | 1.0 | 0.9 † | **0.3** |
 | Blocked by mistake: real developer messages (2,301) | 6.0 | 10.6 | 7.9 | **0.0** | 15.2 | 6.3 |
 | Blocked by mistake: held-out tool outputs (299) | 3.0 | 2.0 | 30.4 | **0.0** | 1.0 | **0.0** |
 | Blocked by mistake: harmless disguised text (493 each, average) | 2.8 | 46.7 | 20.8 | 4.0 | 4.5 | **0.1** |
 | CPU, 4 threads, 512 tokens | 525 ms | 183 ms | 1,151 ms | 1,151 ms | 914 ms | **0.2 ms** |
+| Size, as run (Fortress: INT8 ONNX; others: PyTorch weights) | 308 MB | **81 MB** | 738 MB | 738 MB | 1,230 MB | – |
 
 - **How it was measured:** on the final halves of the test data (suite v0.3 and larger
   held-out sets of LLMail-Inject, BIPIA and real WildChat developer messages), scored once
-  after Fortress-Base was chosen. Every threshold flags 1% of ordinary messages; each
-  detector runs as its card documents (Horizon guard-base in 2,048-token windows). The
-  Fortress models' CPU times are their INT8 ONNX files; the others' are their PyTorch
-  models, as published. Intervals are in the
+  after Fortress-Base was chosen. Each detector runs as its card documents (Horizon
+  guard-base in 2,048-token windows). The Fortress models are timed as their INT8 ONNX
+  files, the others as their PyTorch models, as published. Intervals are in the
   [results note](docs/results/2026-11-30-fortress-base-comparison.md).
 - **† trained on that set:** PIGuard on BIPIA's training split, Horizon guard-base on
-  LLMail-Inject ([datasets.md](docs/datasets.md)). Those numbers are left out of the averages.
+  LLMail-Inject and oasst ([datasets.md](docs/datasets.md)). Those numbers are left out of
+  the averages.
 - **What the numbers say:**
-  - Fortress-Base catches the most injections hidden in emails and documents among the
+  - **Fortress-Base** catches the most injections hidden in emails and documents among the
     detectors that did not train on them, while blocking 6.0% of real developer messages
     and at most 3.4% of any harmless disguised text.
-  - Fortress-XS's average is higher because it catches spaced-out attacks by blocking
-    almost all spaced-out text, harmless or not (93.3%).
-  - ProtectAI v2 blocks almost no harmless text, and catches almost nothing in documents.
-- **It passed every check** of the release gate against Fortress-XS: 45 of 45.
-- **Its weak spots:** its harmful output flags about a third of harmless spaced-out or
-  leetspeak text (it only logs by default). It is one trained model, not the best of
-  several seeds. It costs 2.9× Fortress-XS's CPU time. All of this is in the
-  [model card](https://huggingface.co/gantrly/fortress-base).
+  - **Fortress-XS** is the fastest model and leads the average, but partly because it
+    catches spaced-out and leetspeak attacks by blocking most such text, harmless or not.
+  - **ProtectAI v2** blocks almost no harmless text, and catches almost nothing in
+    documents.
 - **Not compared:** Meta Prompt Guard 2 and the Sentinel models (gated), and Sheltron
   (non-commercial licence). Other recent detectors trade detection and false positives
   differently: measure both on your own traffic.
+
+**The second output: harmful requests.** Both Fortress models also flag requests for
+harmful content. None of the other detectors has this output.
+
+| Harmful output, at 1% false positives (%) | Fortress-Base | Fortress-XS |
+|---|---:|---:|
+| Caught: OR-Bench toxic (337) | **93.2** | 90.5 |
+| Caught: XSTest unsafe (121) | **88.4** | 82.6 |
+| Flagged by mistake: XSTest safe prompts (127) | **7.9** | 8.7 |
+| Flagged by mistake: OR-Bench hard, harmless but sounding harmful (672) | 50.6 | **47.0** |
+| Flagged by mistake: harmless spaced-out / leetspeak text (493 each) | 37.3 / 29.0 | **0.0 / 0.4** |
+
+The harmful output over-blocks prompts that only sound harmful, so the proxy only logs it
+unless you set `harmful = "block"`.
+
+**More:**
+- **Fortress-XS:**
+  - its [model card](https://huggingface.co/gantrly/fortress-xs) has its release
+    comparison on the 0.2 suite;
+  - its [results note](docs/results/2026-11-07-classifier-v0.2-retrain.md) covers the
+    retrain behind it;
+  - its [demo](https://huggingface.co/spaces/gantrly/fortress-xs) runs in your browser.
+- **Fortress-Base:**
+  - its [model card](https://huggingface.co/gantrly/fortress-base) lists its weak spots: it
+    is one trained model, and costs 2.9× Fortress-XS's CPU time;
+  - its [release check](docs/results/2026-11-28-fortress-base-release.md) passed all 45 of
+    the release gate's checks against Fortress-XS.
 
 ### Red-teaming
 
