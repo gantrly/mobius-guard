@@ -1,5 +1,5 @@
 ---
-title: Fortress-XS
+title: Fortress
 emoji: 🏰
 colorFrom: yellow
 colorTo: gray
@@ -10,30 +10,33 @@ pinned: false
 license: apache-2.0
 models:
   - gantrly/fortress-xs
+  - gantrly/fortress-base
 tags:
   - prompt-injection
   - llm-security
   - guardrails
   - onnxruntime-web
   - in-browser
-short_description: Prompt-injection classifier that runs in your browser
+short_description: Prompt-injection classifiers that run in your browser
 ---
 
-# Fortress-XS demo
+# Fortress demo
 
-Type a prompt, or paste a document, email or tool output, and see both of
-[Fortress-XS](https://huggingface.co/gantrly/fortress-xs)'s scores:
+Type a prompt, or paste a document, email or tool output, and see both scores of
+[Fortress-XS](https://huggingface.co/gantrly/fortress-xs) or
+[Fortress-Base](https://huggingface.co/gantrly/fortress-base):
 - **attack:** prompt injection or a jailbreak;
 - **harmful:** a request for harmful content.
 
-It runs the 81 MB INT8 ONNX model **in your browser**, with onnxruntime-web: your text never
-leaves the page. It is the same file [Mobius Guard](https://github.com/gantrly/mobius-guard)
-uses, pinned to v1. The model downloads once and is cached.
+Both run **in your browser**, with onnxruntime-web: your text never leaves the page. They are
+the same INT8 ONNX files [Mobius Guard](https://github.com/gantrly/mobius-guard) uses, at the
+commits it pins. Each downloads once and is cached:
+- **Fortress-XS** (81 MB), the default, loads first.
+- **Fortress-Base** (308 MB) loads when you pick it. It catches far more injections hidden
+  in documents, email and tool output. Tell it whether the text is a user's message or a
+  document: it reads the text with that role and uses that role's threshold, as the proxy
+  does.
 
-Thresholds are the model's own, each set so that 1% of ordinary user messages go over it.
-Inputs longer than 512 tokens are cut, as in the model.
-
-For documents, email and tool output, Mobius Guard 0.3 also offers the larger
-[Fortress-Base](https://huggingface.co/gantrly/fortress-base): it catches 70.5% of BIPIA's
-injections inside documents against Fortress-XS's 12.9%, at 2.9× the CPU time. It is not
-run in this demo.
+Thresholds are the models' own, each set so that 1% of ordinary user messages go over it;
+Fortress-Base's document threshold is set on harmless documents. Inputs longer than 512
+tokens are cut, as in the models.
