@@ -76,7 +76,7 @@ Out of scope:
 
 | Version | Supported |
 |---|---|
-| 0.1.x | yes: fixes are released as 0.1.y |
+| 0.3.x | yes: fixes are released as 0.3.y |
 | earlier | no |
 
 Before 1.0, only the latest minor series gets security fixes.
@@ -88,13 +88,23 @@ publishing (no stored token) and a person approving each upload. Every wheel and
 archive carries a build provenance attestation:
 
 ```sh
-gh attestation verify mobiusguard-0.1.1-py3-none-any.whl -R gantrly/mobius-guard
+gh attestation verify mobiusguard-0.3.1-py3-none-any.whl -R gantrly/mobius-guard
 ```
 
 From 0.1.1, each GitHub release also has the provenance as files: a Sigstore bundle
-(`mobius-guard-v0.1.1.sigstore.json`) and its in-toto envelope (`.intoto.jsonl`). To check
-a file offline, add `--bundle mobius-guard-v0.1.1.sigstore.json`. PyPI shows a PEP 740
+(`mobius-guard-v0.3.1.sigstore.json`) and its in-toto envelope (`.intoto.jsonl`). To check
+a file offline, add `--bundle mobius-guard-v0.3.1.sigstore.json`. PyPI shows a PEP 740
 attestation for each file.
+
+From 0.3.1, the container images on `ghcr.io/gantrly/mobius-guard` are built by the same
+release, with their build provenance and an SBOM attached to the image:
+
+```sh
+docker buildx imagetools inspect ghcr.io/gantrly/mobius-guard:0.3.1 --format '{{ json .Provenance }}'
+```
+
+The Fortress models are pinned by Hugging Face commit in the package, so an installed
+version always loads the same weights.
 
 The repository's own safeguards (pinned workflow actions, CodeQL, OpenSSF Scorecard, a
 weekly fuzz run, secret scanning with push protection, protected `main` and release tags) are described in
