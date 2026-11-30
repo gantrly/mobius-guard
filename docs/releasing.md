@@ -83,7 +83,7 @@ that file in a PR first, then publishing it, so the repository stays the source.
 | 5 | **Guides** | Settings, numbers and versions in quickstart, configuration, deploy, threat model, red-team and ROADMAP | `docs/` |
 | 6 | **Hugging Face model cards** | Numbers, charts (`assets/`), limits and `model-index` scores match the repository | `model-cards/*.md`, `docs/assets/` |
 | 7 | **Hugging Face org page** | The `gantrly/README` Space | `spaces/org-card/README.md` |
-| 8 | **Demo Space** | `gantrly/fortress-xs` loads every published model at the pinned commit; try each example | `spaces/fortress-xs-demo/` |
+| 8 | **Demo Spaces** | `gantrly/fortress-xs` and `gantrly/fortress-base` serve the same page (each opens with its own model) and load every published model at the pinned commit; try each example in both, and keep each Space's thumbnail numbers current | `spaces/fortress-xs-demo/` (the page), `spaces/fortress-base-demo/` (its card), `scripts/brand/*thumbnail.html` |
 | 9 | **Hugging Face collection** | "Mobius Guard" lists every model and Space | – |
 | 10 | **GitHub About** | Description and website name the current models | repository settings |
 | 11 | **Announcement** | Discussions → Announcements: what is new, how it was measured, corrections, install lines | – |

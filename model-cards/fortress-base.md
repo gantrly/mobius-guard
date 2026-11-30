@@ -129,7 +129,8 @@ about 3× the CPU time.**
 It is an opt-in model for [Mobius Guard](https://github.com/gantrly/mobius-guard), an
 open-source LLM firewall, and it works on its own too. Fortress-XS stays the default.
 
-[Choose a model](#fortress-base-or-fortress-xs) · [Use it](#use-it) ·
+**[Try it in your browser](https://huggingface.co/spaces/gantrly/fortress-base)** (your text
+never leaves the page) · [Choose a model](#fortress-base-or-fortress-xs) · [Use it](#use-it) ·
 [Against other detectors](#against-other-detectors) · [Limits](#limits)
 
 - **Two outputs from one pass:**

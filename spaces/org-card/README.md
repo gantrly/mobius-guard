@@ -30,7 +30,7 @@ pinned: false
 | **Attacks caught, average of 7 held-out families none of the compared detectors trained on** | 80.2% | 78.1% |
 | **Injections caught inside emails / documents** | 47.4% / 12.9% | **68.5% / 70.5%** |
 | **Harmless developer messages / disguised text blocked** | 10.6% / 46.7% | **6.0% / 2.8%** |
-| **Try it** | [Demo](https://huggingface.co/spaces/gantrly/fortress-xs): runs in your browser | – |
+| **Try it** | [Demo](https://huggingface.co/spaces/gantrly/fortress-xs): runs in your browser | [Demo](https://huggingface.co/spaces/gantrly/fortress-base): runs in your browser |
 | **Use it** | `pip install "mobiusguard[onnx]"`, then `classifier = "fortress-xs"` | Mobius Guard 0.3 or later: `classifier = "fortress-base"` |
 
 Both have two outputs (attack, harmful), are Apache-2.0 and need no GPU or torch. On the

@@ -464,7 +464,10 @@
 
   button.addEventListener("click", check);
   text.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) check(); });
-  select("xs");
+  // One page, two Spaces: gantrly/fortress-base opens with Fortress-Base, gantrly/fortress-xs
+  // with Fortress-XS; ?model=base or ?model=xs overrides it.
+  const asked = new URLSearchParams(location.search).get("model");
+  select(MODELS[asked] ? asked : location.hostname.includes("fortress-base") ? "base" : "xs");
 </script>
 </body>
 </html>
