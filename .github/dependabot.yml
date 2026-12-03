@@ -11,6 +11,11 @@ updates:
     groups:
       dev-tools:
         dependency-type: development
+    ignore:
+      # types-regex 2026.11.19 and later use _typeshed.FloatInt, which pyright 1.1.414 lacks,
+      # so strict pyright fails (#38, #52). Remove this once a pyright release supports it.
+      - dependency-name: types-regex
+        versions: [">=2026.11.19"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
