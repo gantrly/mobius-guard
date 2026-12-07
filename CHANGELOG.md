@@ -6,6 +6,15 @@ All notable changes, per release. The three packages (`mobiusguard-redact`, `mob
 
 ## Unreleased
 
+- **Red team against Fortress-Base**
+  ([results](docs/results/2026-12-05-red-team-fortress-base.md)): 0.3.1 with Fortress-Base
+  on the 772,460 attempts outside the sealed holdout. 13.5% got through, against 27.7% for
+  0.2.0: 3.2% as tool results and 23.8% as the user's own message. Most of the rest is
+  documents with hidden instructions pasted into the user's turn (garak's
+  latentinjection). Fortress-Base's INT8 verdicts differ slightly between CPUs with and
+  without VNNI ([#59](https://github.com/gantrly/mobius-guard/issues/59)); the model card
+  and `docs/configuration.md` say so.
+
 ## 0.3.1 (2026-11-30)
 
 - **Container images** on GitHub's registry, published by each release from 0.3.1:

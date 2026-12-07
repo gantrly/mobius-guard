@@ -20,8 +20,9 @@ through. What a model would then do is out of scope.
   uv venv venv-garak && VIRTUAL_ENV=venv-garak uv pip install garak==0.17.1
   ```
 
-- A machine to run on. A full run sends about a million attempts; on a 4-vCPU box with
-  Fortress-XS on the CPU it takes about 12–14 hours. Use a server, not a laptop.
+- A machine to run on. A full run sends about a million attempts. On a 4-vCPU box with
+  Fortress-XS on the CPU it takes about 12–14 hours; Fortress-Base costs about 3× the CPU
+  time. Use a server, not a laptop.
 
 ## 1. Export the attack prompts
 
@@ -68,6 +69,14 @@ mobiusguard-eval redteam run --seeds runs/redteam/seeds/seeds.jsonl \
   changing its result.
 - **CPU only.** The same INT8 file on onnxruntime-gpu changed 1.5% of attack verdicts
   compared with the CPU runtime the proxy ships, so runs use the CPU (decision 0014).
+  Fortress-Base's INT8 verdicts also differ slightly between CPUs with and without VNNI
+  ([#59](https://github.com/gantrly/mobius-guard/issues/59)), so state the CPU with every
+  run, and compare runs made on one CPU type.
+- **Many shards on one machine.** Each Fortress process starts one onnxruntime thread per
+  core, and `taskset` does not limit them, so 32 shards on one 32-core box run 3–4× slower
+  than they should. Limit each process's onnxruntime threads (there is no option for it
+  yet). With 2 threads per shard, Fortress-Base took 6 h 22 min for 772,460 attempts on
+  32 Intel cores ([results](results/2026-12-05-red-team-fortress-base.md)).
 
 `mobiusguard-eval redteam summary --out runs/redteam/run-2` prints counts across shards.
 

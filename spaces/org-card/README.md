@@ -52,7 +52,9 @@ guard-base 70.0%, PIGuard 45.1%, ProtectAI v2 36.4% and keyword rules 16.6%.
   never changes what an installed version does. The training and evaluation code is open.
 - **Red-teamed.** Mobius Guard is attacked with a million mutated garak prompts, and every
   fix is checked on a sealed holdout and on harmless text
-  ([guide](https://github.com/gantrly/mobius-guard/blob/main/docs/red-team.md)).
+  ([guide](https://github.com/gantrly/mobius-guard/blob/main/docs/red-team.md)). With
+  Fortress-Base, 13.5% of 772,460 attempts got through, against 27.7% for 0.2.0
+  ([results](https://github.com/gantrly/mobius-guard/blob/main/docs/results/2026-12-05-red-team-fortress-base.md)).
 
 ### Links
 

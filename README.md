@@ -195,8 +195,13 @@ unless you set `harmful = "block"`.
 - **Checked once on a sealed holdout** of 4,563 prompts that no fix saw: 25.4% got through
   before, 20.6% after. Leetspeak alone got worse, 21.1% → 33.1%
   ([results](docs/results/2026-11-10-classifier-views.md#on-the-holdout)).
-- **Not yet measured:** Fortress-Base under the red team, and the adaptive runner
-  (`redteam adapt`, PyRIT's PAIR) at full scale.
+- **Against 0.3.1 with Fortress-Base** (2026-12-05): of the 772,460 attempts outside the
+  holdout, 13.5% got through, against 27.7% for 0.2.0. Sent as tool results, 3.2% got
+  through; sent as the user's own message, 23.8%. Most of what still gets through is a
+  document with a hidden instruction pasted into the user's turn: 41% of garak's
+  latentinjection attempts as a user message, 1.3% as a tool result
+  ([results](docs/results/2026-12-05-red-team-fortress-base.md)).
+- **Not yet measured:** the adaptive runner (`redteam adapt`, PyRIT's PAIR) at full scale.
 
 ### The proxy and the redactor
 
@@ -276,7 +281,7 @@ timeline
     v0.1 · released : Streaming redactor : Evaluation harness : Proxy for three APIs
     v0.2 · released : Fortress-XS, our own CPU classifier
     v0.3 · released : Fortress-Base, opt-in : Red-team and adaptive-attack runners : Role marks and every-view scoring
-    next : Red-team Fortress-Base : A faster distilled model, under study
+    next : The adaptive red-team run : A faster distilled model, under study
     v0.4 : Dashboard : Tool, RAG and MCP screening : LiteLLM and Presidio adapters
 ```
 

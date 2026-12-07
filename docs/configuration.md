@@ -176,6 +176,18 @@ It reads each text with its role in front (`[user]` or `[tool]`), and tool resul
 their own threshold, set on harmless documents; the proxy does both. Its harmful output flags about a third of harmless spaced-out or
 leetspeak text, so keep `harmful = "log"`, the default.
 
+- **Send documents as tool results.** Under the red team, documents with a hidden
+  instruction got through 1.3% of the time as tool results, but 41% when pasted into the
+  user's own message ([results](results/2026-12-05-red-team-fortress-base.md)). Where your
+  app passes emails, web pages or retrieved text to the model, send them in tool results
+  (or screen them as such).
+- **Scores depend slightly on the CPU.** The INT8 file uses different integer kernels on
+  CPUs with and without VNNI. In one check, 40 of 2,600 red-team verdicts differed between
+  an AMD EPYC 7R13 and an Intel Xeon 8488C, all of them near the threshold
+  ([#59](https://github.com/gantrly/mobius-guard/issues/59)). The thresholds and the
+  published numbers are from the PyTorch model; the published CPU latency is on the AMD
+  CPU.
+
 ### PIGuard and ProtectAI v2
 
 ```sh

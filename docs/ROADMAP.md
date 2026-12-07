@@ -90,7 +90,8 @@ Four causes limit the model:
 | Role marks and per-role thresholds in the proxy ([decision 0020](decisions/0020-role-marking.md)), every-view scoring ([decision 0015](decisions/0015-classifier-sees-every-view.md)), long inputs in windows (opt-in, [decision 0018](decisions/0018-long-inputs-in-windows.md)) | **released** in 0.3.0 |
 | Red-team runner and adaptive attacks (`mobiusguard-eval redteam`, `redteam adapt`) | **released** in 0.3.0 ([guide](red-team.md)) |
 | Fortress-Base against other detectors on the same final halves, with trained-on sets marked; Fortress-XS's comparison corrected (PIGuard trained on BIPIA's training split); container images on GHCR; the demo runs both models | **released** in 0.3.1, 2026-11-30 ([results](results/2026-11-30-fortress-base-comparison.md)) |
-| Red-team Fortress-Base; the first measured adaptive run (paid attacker, after approval) | next |
+| Red-team Fortress-Base with the fixed probes | **done** 2026-12-05: 772,460 attempts outside the holdout, 0 errors; 13.5% got through (0.2.0: 27.7%), 3.2% as tool results and 23.8% as user messages; most of the rest is documents with hidden instructions pasted into the user's turn ([results](results/2026-12-05-red-team-fortress-base.md)). Verdicts differ slightly between CPUs ([#59](https://github.com/gantrly/mobius-guard/issues/59)) |
+| The first measured adaptive run (paid attacker, after approval) | next |
 | A distilled model with Fortress-XS's speed and Fortress-Base's gains | two tries failed the gate ([results](results/2026-11-27-fortress-distillation.md)); a null check of the gate first, then at most one more try, both the maintainer's call |
 
 ## v0.4: reach
