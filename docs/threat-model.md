@@ -51,5 +51,10 @@ Written before the code and updated as each part was built; this version matches
   attacks blocked depending on the set). Indirect and adaptive attacks (LLMail-Inject,
   BIPIA) remain hard for every detector measured, ours included
   ([results](results/2026-10-29-proxy.md)).
+- A document with a hidden instruction pasted into the user's own message is read as the
+  user's request: under the red team, 41% of such attempts got through Fortress-Base, against
+  1.3% when the same document arrived as a tool result
+  ([results](results/2026-12-05-red-team-fortress-base.md)). Apps should pass documents as
+  tool results where they can.
 - A secret the model rewrites beyond recognition (spelled out, translated, split by spaces)
   is not redacted.

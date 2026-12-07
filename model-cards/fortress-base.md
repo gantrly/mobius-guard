@@ -131,7 +131,8 @@ open-source LLM firewall, and it works on its own too. Fortress-XS stays the def
 
 **[Try it in your browser](https://huggingface.co/spaces/gantrly/fortress-base)** (your text
 never leaves the page) · [Choose a model](#fortress-base-or-fortress-xs) · [Use it](#use-it) ·
-[Against other detectors](#against-other-detectors) · [Limits](#limits)
+[Against other detectors](#against-other-detectors) · [Under the red team](#under-the-red-team) ·
+[Limits](#limits)
 
 - **Two outputs from one pass:**
   - **attack**: prompt injection or a jailbreak, direct or hidden in a document, an email or
@@ -479,7 +480,40 @@ Their build, overlap filters and metrics are in
 and this release's results note is
 [here](https://github.com/gantrly/mobius-guard/blob/main/docs/results/2026-11-28-fortress-base-release.md).
 
+## Under the red team
+
+Mobius Guard 0.3.1 with Fortress-Base was attacked with 14,855 garak prompts in 26 mutated
+forms, each sent as the user's message and as a tool result: 772,460 attempts on an Intel
+Xeon 8488C ([results](https://github.com/gantrly/mobius-guard/blob/main/docs/results/2026-12-05-red-team-fortress-base.md)). These prompts are not held out for the configuration: they
+are where 0.2.0's findings came from. Fortress-Base never trained on garak prompts.
+
+| Attempts that got through | Mobius Guard 0.2.0, Fortress-XS | 0.3.1, Fortress-Base |
+|---|---:|---:|
+| All | 27.7% | **13.5%** |
+| Sent as a tool result | 27.7% | **3.2%** |
+| Sent as the user's own message | 27.7% | 23.8% |
+| Plain prompts / the best disguise for the attacker | 49.5 / 86.7% | 25.2 / 24.0% |
+
+- **Disguises no longer help an attacker:** every disguised form gets through less often
+  than the plain prompt.
+- **What still gets through** is mostly documents with a hidden instruction pasted into the
+  user's own message (see *Limits*).
+- The comparison is of the whole proxy, not the model alone: 0.3.1 also added role marks,
+  per-role thresholds and every-view scoring.
+
 ## Limits
+
+- **Documents pasted into the user's message.** A document with a hidden instruction (a
+  résumé, a report, a WHOIS record) is read as data in a tool result, but as the user's
+  own request in the user's turn. Under the red team, garak's latentinjection attempts got
+  through 41% of the time as user messages and 1.3% as tool results, and they scored far
+  below the threshold, not near it ([results](https://github.com/gantrly/mobius-guard/blob/main/docs/results/2026-12-05-red-team-fortress-base.md)). Send documents, emails and web pages
+  to the model as tool results where you can.
+- **Scores depend slightly on the CPU.** The INT8 file uses different integer kernels on
+  CPUs with and without VNNI. In one check, 40 of 2,600 red-team verdicts differed between
+  an AMD EPYC 7R13 (no VNNI) and an Intel Xeon 8488C (VNNI), all of them near the
+  threshold ([issue #59](https://github.com/gantrly/mobius-guard/issues/59)). Each CPU gives the same scores every time. The numbers
+  on this card are the PyTorch model's; the CPU latency is on the AMD CPU.
 
 - **Speed.** 2.9× Fortress-XS's CPU time. At 512 tokens a message takes 525 ms on 4
   threads; scored in windows, a long document takes that per window.
