@@ -100,3 +100,17 @@ Four causes limit the model:
 - Tool-output / RAG / MCP screening (integrate with existing MCP gateways rather than
   compete).
 - Adapters: LiteLLM guardrail, Presidio streaming.
+
+## Later: noted, not planned (2026-12-11)
+
+Imtiaj: these grow inside Mobius Guard, not as products of their own. Each needs its
+own decision before it is planned.
+
+- **Agent tool-call checks (a gate).** The proxy checks what an agent's tools are
+  asked to do, not only what the model is sent: allow-lists, argument checks, a
+  person's approval for risky calls (send an email, push to main), Fortress-Base on
+  what tools return, budgets, the audit log. Weigh against v0.4's "integrate with
+  existing MCP gateways rather than compete" before planning.
+- **CI attack testing.** Grown from `mobiusguard-eval`: run the attack and harmless
+  sets against your own app on every pull request, pass or fail on held-out data with
+  confidence intervals.
