@@ -4,34 +4,29 @@ The v0.1 design, as built (updated 2026-11-02): the redactor, the evaluation har
 proxy ([decision 0010](decisions/0010-proxy-v0.1.md)), packaged as described in
 [decision 0011](decisions/0011-releasing-v0.1.md).
 
-```text
-client ──► /v1/chat/completions · /v1/responses · /v1/messages
-             │
-             ▼
-        ┌─────────────────────────── request path ───────────────────────────┐
-        │ normalise   decode/strip what attackers use to hide text           │
-        │             (zero-width, homoglyphs, spaced letters, base64, …)    │
-        │ rules       8 named regex rules, high or medium severity           │
-        │ classifier  optional: Fortress-XS or -Base (attack + harmful),     │
-        │             PIGuard, ...; Fortress ships its thresholds, per role  │
-        │             for Base (user, tool); the others have none            │
-        │ policy      ALLOW / BLOCK with reasons; high rules block; attack   │
-        │             scores over the threshold block, harmful ones log      │
-        └────────────────────────────────────────────────────────────────────┘
-             │ BLOCK → 403 with a machine-readable reason, audit record
-             │ ALLOW
-             ▼
-        upstream LLM (any OpenAI-compatible API)
-             │ streamed reply (SSE)
-             ▼
-        ┌─────────────────────────── response path ──────────────────────────┐
-        │ redactor    rewrites secrets/PII in the stream; holds back only    │
-        │             text where a pattern might still be matching           │
-        └────────────────────────────────────────────────────────────────────┘
-             │
-             ▼
-           client           audit log + OpenTelemetry GenAI spans (async)
+```mermaid
+flowchart TD
+  C[Your app] -->|chat completions, responses or messages| N
+  subgraph R[Request path]
+    N[Normalise: invisible characters, look-alikes, spaced letters, base64] --> RU[8 named rules, high or medium]
+    RU --> CL[Classifier, optional: Fortress-XS or Fortress-Base]
+    CL --> P{Policy}
+  end
+  P -->|BLOCK: 403 with the reason| C
+  P -->|ALLOW| U[Upstream model API]
+  U -->|streamed reply| RD
+  subgraph S[Response path]
+    RD[Redactor: secrets and personal data replaced as the reply streams]
+  end
+  RD --> C2[Your app: the reply, still streaming]
+  P -.-> A[(Audit log and OpenTelemetry spans)]
+  RD -.-> A
 ```
+
+On the request path, a **high** rule blocks, and an attack score over the classifier's
+threshold blocks while a harmful one is logged. Fortress ships its thresholds (per role for
+Fortress-Base: user, tool); other classifiers, such as PIGuard, have none. On the response
+path the redactor holds back only text where a pattern might still be matching.
 
 ## Components
 
@@ -60,7 +55,15 @@ published are those of the shipped code.
 writes per-item results that a person can review, plus the summary metrics. Every dataset
 is registered in a provenance ledger with its source, licence, and which known models were
 trained on it, so contaminated comparisons are visible ([datasets.md](datasets.md)).
-It works in three steps that can run on different machines: `build` (fetch pinned data,
+It works in three steps that can run on different machines:
+
+```mermaid
+flowchart LR
+  B[build: fetch pinned data, remove duplicates, split, add disguised attacks] --> SC[score: one detector, one score per item]
+  SC --> RP[report: thresholds from ordinary traffic, recall per family, false positives]
+```
+
+`build` (fetch pinned data,
 remove duplicates, split, add obfuscated attacks), `score` (one detector, CPU or GPU, one
 score per item) and `report` (thresholds from ordinary traffic, recall per family, false
 positives per benign set, AUC). See [decision 0009](decisions/0009-evaluation-harness-v0.1.md).

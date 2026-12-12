@@ -83,6 +83,19 @@ would let anyone who can reach the proxy use the key.
 
 ## In production
 
+```mermaid
+flowchart LR
+  subgraph N[Your private network]
+    APP[Your apps] -->|their own key, or a client token| LB[Reverse proxy: TLS, no buffering]
+    LB --> MG1[Mobius Guard]
+    LB --> MG2[Mobius Guard]
+    MG1 -.-> LOG[(Audit logs)]
+    MG2 -.-> LOG
+  end
+  MG1 -->|the caller's key, or one it holds| API[Model API]
+  MG2 --> API
+```
+
 - **TLS and exposure.** The proxy speaks plain HTTP. Put it behind your usual reverse
   proxy or load balancer for TLS, or keep it on a private network next to the app. Do not
   expose it to the internet without client tokens.
