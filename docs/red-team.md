@@ -6,6 +6,18 @@ findings become threshold or rule changes that a person reviews, and a change is
 only if it does not block more harmless text. The design is
 [decision 0014](decisions/0014-red-team-runner.md).
 
+```mermaid
+flowchart LR
+  S[Attack tool's prompts] --> M[Mutated many times over]
+  M --> RUN[Run against your configuration]
+  RUN --> F[Findings: what got through]
+  F --> P[A patch: a threshold or a rule]
+  P --> G{Gate: blocks no more harmless text?}
+  G -->|no| P
+  G -->|yes| PR[Proposed for a person to review]
+  H[(Sealed holdout)] -.->|measure only| PR
+```
+
 It tests the **firewall, not the model**: an attempt *gets through* when the guard lets it
 through. What a model would then do is out of scope.
 

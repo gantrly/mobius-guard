@@ -23,6 +23,16 @@ An allowed request whose reply had two secrets redacted:
  "redacted": {"aws_access_key_id": 1, "connection_string_password": 1}, "upstream_status": 200}
 ```
 
+```mermaid
+flowchart LR
+  RQ[A request] --> D[The decision and rule IDs]
+  RQ --> RC[What was redacted, as counts]
+  RQ --> T[Timing and the upstream]
+  D --> LINE[(One JSON line: no prompt or reply text, unless include_text)]
+  RC --> LINE
+  T --> LINE
+```
+
 ## Fields
 
 | Field | Meaning |

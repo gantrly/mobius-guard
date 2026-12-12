@@ -53,6 +53,19 @@ the rest of it would still be exposed.
 
 ## In streamed replies
 
+```mermaid
+sequenceDiagram
+  participant M as Model
+  participant R as Redactor
+  participant U as Your user
+  M->>R: "my key is AKIA"
+  R->>U: "my key is "
+  Note over R: "AKIA" might be the start of a key: held back
+  M->>R: "QWERTYUIOPASDFGH and"
+  R->>U: "[REDACTED:aws_access_key_id] and"
+  Note over R,U: Text that can't be part of a secret passes at once
+```
+
 - **The output is the same however the reply is split into chunks**, including a secret
   split across two events. Property tests check this at every split point for every
   shipped pattern.

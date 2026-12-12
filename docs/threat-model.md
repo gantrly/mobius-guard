@@ -33,6 +33,16 @@ Written before the code and updated as each part was built; this version matches
 
 ## Trust boundaries
 
+```mermaid
+flowchart LR
+  CL[Client] -->|1. crafted prompts, oversized requests| MG[Mobius Guard]
+  MG -->|2. only allowed requests and headers| UP[Upstream model]
+  UP -->|3. the streamed reply| MG
+  MG -->|redacted stream| CL
+  MG -->|4. decisions and counts, no text| AU[(Audit log)]
+  RF[5. Rules and model files] -->|pinned, reviewed| MG
+```
+
 | Boundary | Risk | Mitigation |
 |---|---|---|
 | Client → proxy | Crafted prompts; oversized or malformed requests; strangers using a proxy that holds the provider key | Normalise before detection; a body size limit (413); JSON parsing with a 400 on anything else; fail closed; client tokens when the proxy holds the key, with a start-up warning if they are missing |

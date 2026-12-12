@@ -81,6 +81,20 @@ variable is not set.
 
 ## Policy
 
+```mermaid
+flowchart TD
+  Q[A user message or tool result] --> E{A detector failed?}
+  E -->|yes, on_error = block| X[Refused: 403]
+  E -->|no| H{A high rule matched?}
+  H -->|yes, rules = block| X
+  H -->|no| A{Attack score over the threshold?}
+  A -->|yes| X
+  A -->|no| F{Harmful score over its threshold?}
+  F -->|yes| L[Logged, and let through unless you block harmful requests]
+  F -->|no| OK[Forwarded to the model]
+  L --> OK
+```
+
 - `rules = "block"`: a **high**-severity rule blocks the request with HTTP 403; medium ones
   are logged. `"log"` records every hit and blocks nothing; `"off"` skips the rules.
   [rules.md](rules.md) lists them.
