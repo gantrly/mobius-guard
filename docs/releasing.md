@@ -85,9 +85,10 @@ that file in a PR first, then publishing it, so the repository stays the source.
 | 7 | **Hugging Face org page** | The `gantrly/README` Space | `spaces/org-card/README.md` |
 | 8 | **Demo Spaces** | `gantrly/fortress-xs` and `gantrly/fortress-base` serve the same page (each opens with its own model) and load every published model at the pinned commit; try each example in both, and keep each Space's thumbnail numbers current | `spaces/fortress-xs-demo/` (the page), `spaces/fortress-base-demo/` (its card), `scripts/brand/*thumbnail.html` |
 | 9 | **Hugging Face collection** | "Mobius Guard" lists every model and Space | – |
-| 10 | **GitHub About** | Description and website name the current models | repository settings |
-| 11 | **Announcement** | Discussions → Announcements: what is new, how it was measured, corrections, install lines | – |
-| 12 | **Milestone** | Closed | – |
+| 10 | **Website** (`mobius.gantrly.com`) | Built in `gantrly/gantrly` (`apps/mobius`): move its `mobius-docs.json` to the new tag so the docs pages follow the release; after a new Fortress model, the live demo's pinned files and thresholds as in the demo Spaces; the home page's numbers | `apps/mobius` in gantrly/gantrly (its guides are this repository's `docs/`) |
+| 11 | **GitHub About** | Description and website name the current models | repository settings |
+| 12 | **Announcement** | Discussions → Announcements: what is new, how it was measured, corrections, install lines | – |
+| 13 | **Milestone** | Closed | – |
 
 Before replacing a page on Hugging Face, download the live copy and compare it with the
 version last uploaded from the repository, so that an edit made there is not lost.
