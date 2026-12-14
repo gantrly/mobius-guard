@@ -6,6 +6,10 @@ All notable changes, per release. The three packages (`mobiusguard-redact`, `mob
 
 ## Unreleased
 
+- **The evaluation harness scores a Fortress ONNX file as the proxy runs it**
+  (`--detector onnx-views+roles:DIR`, with `--workers` and `--threads`), on the CPU at
+  hand, so the published PyTorch numbers can be checked against the INT8 file users run
+  ([#59](https://github.com/gantrly/mobius-guard/issues/59)).
 - **Red team against Fortress-Base**
   ([results](docs/results/2026-12-05-red-team-fortress-base.md)): 0.3.1 with Fortress-Base
   on the 772,460 attempts outside the sealed holdout. 13.5% got through, against 27.7% for

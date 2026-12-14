@@ -57,6 +57,17 @@ uv run mobiusguard-eval score --suite runs/suite --detector "local:runs/model-mm
 `--limit N` on `train` and `score` takes a fixed random N items (by item id), so a small run
 sees every source and family.
 
+The released ONNX file, scored as the proxy runs it (every view, role marks, one text per
+run) on the CPU at hand ([#59](https://github.com/gantrly/mobius-guard/issues/59)): INT8
+scores differ a little from PyTorch's and between CPUs, so the detector's name ends with
+the CPU's integer path (`@vnni`, `@avx2`) and its saved scores are never reused on another
+CPU. `--workers` processes share the texts, each with `--threads` onnxruntime threads.
+
+```sh
+uv run mobiusguard-eval score --suite runs/suite --out runs/base-int8 \
+    --detector "onnx-views+roles:runs/fortress-base" --workers 16 --threads 2   # or DIR/model.onnx, #harmful
+```
+
 Label cleaning (paid, Amazon Bedrock; the small run first with `--limit`):
 
 ```sh
