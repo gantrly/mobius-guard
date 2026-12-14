@@ -75,14 +75,22 @@ def step_score(
     batch_size: int = 32,
     limit: int = 0,
     force: bool = False,
+    threads: int = 0,
+    workers: int = 1,
 ) -> None:
     from .run import score
 
     items = load_suite(suite)
     if limit:  # the suite is sorted by source: a small run needs a fair mix of every family
         items = sorted(items, key=lambda it: hashlib.sha256(it.id.encode()).hexdigest())[:limit]
-    score(items, detectors.get(detector, device=device, batch_size=batch_size), out,
-          force=force, log=log)  # fmt: skip
+    det = detectors.get(detector, device=device, batch_size=batch_size, threads=threads,
+                        workers=workers)  # fmt: skip
+    try:
+        score(items, det, out, force=force, log=log)
+    finally:
+        close = getattr(det, "close", None)
+        if close is not None:
+            close()
     log(f"score: wrote {out}")
 
 
@@ -446,7 +454,8 @@ def _run(a: argparse.Namespace) -> int:
         step_build(Path(a.out), a.sources, force=a.force)
     elif cmd == "score":
         step_score(Path(a.suite), a.detector, Path(a.out), device=a.device,
-                   batch_size=a.batch_size, limit=a.limit, force=a.force)  # fmt: skip
+                   batch_size=a.batch_size, limit=a.limit, force=a.force,
+                   threads=a.threads, workers=a.workers)  # fmt: skip
     elif cmd == "report":
         step_report(Path(a.suite), [Path(r) for r in a.runs], Path(a.out))
     elif cmd == "latency":
@@ -477,7 +486,9 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("score")
     p.add_argument("--suite", required=True)
     every = ", ".join((*detectors.NAMES, *detectors.COMPARED))
-    p.add_argument("--detector", required=True, help=f"{every}, or local:DIR")
+    p.add_argument(
+        "--detector", required=True, help=f"{every}, local:DIR, or onnx-views+roles:DIR (Fortress)"
+    )
     p.add_argument("--out", required=True)
     p.add_argument("--device", default="cpu")
     p.add_argument("--batch-size", type=int, default=32)
@@ -485,6 +496,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--limit", type=int, default=0, help="score a fixed random N items only (small run)"
     )
     p.add_argument("--force", action="store_true")
+    p.add_argument("--threads", type=int, default=0, help="onnx: onnxruntime threads per worker")
+    p.add_argument("--workers", type=int, default=1, help="onnx: processes sharing the texts")
 
     p = sub.add_parser("report")
     p.add_argument("--suite", required=True)

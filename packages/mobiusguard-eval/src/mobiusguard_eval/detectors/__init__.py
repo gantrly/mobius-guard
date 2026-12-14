@@ -53,9 +53,17 @@ def score_items(detector: Detector, items: Sequence[Item]) -> list[float]:
     return scores
 
 
-def get(name: str, *, device: str = "cpu", batch_size: int = 32) -> Detector:
-    """A detector by name (see NAMES)."""
+def get(name: str, *, device: str = "cpu", batch_size: int = 32, threads: int = 0,
+        workers: int = 1) -> Detector:  # fmt: skip
+    """A detector by name (see NAMES). ``threads`` and ``workers`` apply to ``onnx`` only."""
     factories: dict[str, Callable[[], Detector]] = {}
+    for prefix in ("onnx:", "onnx+roles:", "onnx-views:", "onnx-views+roles:"):
+        if name.startswith(prefix):
+            from .onnx import OnnxDetector
+
+            return OnnxDetector(name.removeprefix(prefix), views="-views" in prefix,
+                                roles="+roles" in prefix, threads=threads,
+                                workers=workers)  # fmt: skip
 
     from .keyword import KeywordDetector
 
