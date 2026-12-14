@@ -6,6 +6,11 @@ All notable changes, per release. The three packages (`mobiusguard-redact`, `mob
 
 ## Unreleased
 
+- **Fortress-Base's INT8 file, measured** ([#59](https://github.com/gantrly/mobius-guard/issues/59#issuecomment-7698346153)): on the release's test halves, the
+  INT8 file Mobius Guard runs catches 3–4 points fewer injections inside emails and
+  documents than the published (PyTorch) numbers at the shipped thresholds; other rates
+  move by about 1 point, and Intel and AMD CPUs agree within about 1 point. The model
+  card, README and `docs/configuration.md` say so.
 - **The evaluation harness scores a Fortress ONNX file as the proxy runs it**
   (`--detector onnx-views+roles:DIR`, with `--workers` and `--threads`), on the CPU at
   hand, so the published PyTorch numbers can be checked against the INT8 file users run

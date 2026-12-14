@@ -145,7 +145,8 @@ never leaves the page) · [Choose a model](#fortress-base-or-fortress-xs) · [Us
 - **Apache-2.0**, trained only on data whose licence allows it. Every source is listed
   below.
 - **Held-out numbers.** Every score on this page is on test data the model never saw, and
-  was measured once, after the model was chosen.
+  was measured once, after the model was chosen. They are the PyTorch model's; the INT8
+  file catches 3–8 points fewer injections inside documents (see *Limits*).
 
 ## Fortress-Base or Fortress-XS
 
@@ -408,7 +409,8 @@ attack_tool −2.28). Set your own on your traffic if you can.
   - Checked again through Mobius Guard's own loader, with role marks, on 300 user messages
     and 300 documents: 298 of 300 and 300 of 300 flagged the same way as PyTorch. The
     median difference is 0.2 logits, the largest 5.2.
-  - The test numbers above come from the PyTorch model.
+  - The test numbers above come from the PyTorch model; through the INT8 file, injections
+    inside documents score lower (see *Limits*).
 
 ### Training data
 
@@ -509,17 +511,25 @@ are where 0.2.0's findings came from. Fortress-Base never trained on garak promp
   through 41% of the time as user messages and 1.3% as tool results, and they scored far
   below the threshold, not near it ([results](https://github.com/gantrly/mobius-guard/blob/main/docs/results/2026-12-05-red-team-fortress-base.md)). Send documents, emails and web pages
   to the model as tool results where you can.
+- **The INT8 file catches fewer injections inside documents than this card says.** The
+  numbers on this card are the PyTorch model's. Scored through the INT8 file as Mobius
+  Guard runs it, on the same final halves ([issue #59](https://github.com/gantrly/mobius-guard/issues/59#issuecomment-7698346153)):
+  - at the thresholds `fortress.json` ships, 3–4 points fewer injections in emails and
+    documents are caught: LLMail-Inject 71.7% → 68.4%, BIPIA inside documents 73.1% →
+    69.7% (every test item of each set, so not the tables' numbers). Harmless tool outputs
+    blocked go from 3.0% to 3.3–4.0%;
+  - at the same 1% false-positive rate as the tables, the drop is larger: 68.5% → 61–62%
+    and 70.5% → 65%;
+  - harmful requests caught are about 2 points lower (OR-Bench toxic 93.2% → 91.1%, XSTest
+    unsafe 88.4% → 86.0%); everything else is within about 1 point.
 - **Scores depend slightly on the CPU.** The INT8 file uses different integer kernels on
-  CPUs with and without VNNI. In one check, 40 of 2,600 red-team verdicts differed between
-  an AMD EPYC 7R13 (no VNNI) and an Intel Xeon 8488C (VNNI), all of them near the
-  threshold ([issue #59](https://github.com/gantrly/mobius-guard/issues/59)). Each CPU gives the same scores every time. The numbers
-  on this card are the PyTorch model's; the CPU latency is on the AMD CPU.
+  CPUs with and without VNNI: 40 of 2,600 red-team verdicts differed between an AMD EPYC
+  7R13 (no VNNI) and an Intel Xeon 8488C (VNNI). On the test sets the two CPUs agree within
+  about 1 point. Each CPU gives the same scores every time; the CPU latency is on the AMD
+  CPU.
 
 - **Speed.** 2.9× Fortress-XS's CPU time. At 512 tokens a message takes 525 ms on 4
   threads; scored in windows, a long document takes that per window.
-- **The INT8 file is close to PyTorch, not equal.** The numbers on this card are the PyTorch
-  model's. Through the INT8 file, 2 of 300 harmless user messages fell on the other side of
-  the threshold (one each way).
 - **One trained model.** Mobius Guard's release check passes a model only if every seed
   passes; Fortress-Base is one model, so that check could not run. The numbers are this
   model's own, but how much they would move with another seed is not measured.

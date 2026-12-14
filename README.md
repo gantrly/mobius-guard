@@ -142,6 +142,10 @@ messages are flagged.
   guard-base in 2,048-token windows). The Fortress models are timed as their INT8 ONNX
   files, the others as their PyTorch models, as published. Intervals are in the
   [results note](docs/results/2026-11-30-fortress-base-comparison.md).
+- **The Fortress numbers are the PyTorch models'.** Through Fortress-Base's INT8 file, which
+  the proxy runs, LLMail-Inject and BIPIA score 3–8 points lower, depending on the
+  threshold; the other rows move by about 1 point
+  ([#59](https://github.com/gantrly/mobius-guard/issues/59#issuecomment-7698346153)). Fortress-XS's INT8 file is not measured this way yet.
 - **† trained on that set:** PIGuard on BIPIA's training split, Horizon guard-base on
   LLMail-Inject and oasst ([datasets.md](docs/datasets.md)). Those numbers are left out of
   the averages.
