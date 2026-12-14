@@ -99,7 +99,10 @@ thresholds set so that 1% of ordinary user messages are flagged. **†** = train
 set (PIGuard on BIPIA's training split, Horizon guard-base on LLMail-Inject), left out of
 the averages. Fortress-XS leads the average partly because it blocks most spaced-out and
 leetspeak text, harmless or not. Both models' harmful-request output only logs by
-default: it also flags about half of the harmless prompts that only sound harmful. Full
+default: it also flags about half of the harmless prompts that only sound harmful. The
+Fortress numbers are the PyTorch models'; through Fortress-Base's INT8 file, which the
+proxy runs, LLMail-Inject and BIPIA score 3–8 points lower
+([#59](https://github.com/gantrly/mobius-guard/issues/59#issuecomment-7698346153)). Full
 tables and limits: the
 [results note](https://github.com/gantrly/mobius-guard/blob/main/docs/results/2026-11-30-fortress-base-comparison.md)
 and the model cards.
