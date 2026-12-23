@@ -35,7 +35,9 @@ pinned: false
 
 Both have two outputs (attack, harmful), are Apache-2.0 and need no GPU or torch. On the
 same held-out data at 1% false positives, the compared detectors average: Horizon-Labs
-guard-base 70.0%, PIGuard 45.1%, ProtectAI v2 36.4% and keyword rules 16.6%.
+guard-base 70.0%, PIGuard 45.1%, ProtectAI v2 36.4% and keyword rules 16.6%. The Fortress
+numbers are the PyTorch models'; through Fortress-Base's INT8 file, as Mobius Guard runs it,
+injections inside emails and documents score 3–8 points lower ([#59](https://github.com/gantrly/mobius-guard/issues/59#issuecomment-7698346153)).
 
 <p align="center">
   <img src="https://huggingface.co/gantrly/fortress-base/resolve/main/assets/fortress-base-speed.svg" alt="Average recall on the 7 held-out attack families none of the six detectors trained on, at 1% false positives, against CPU latency: Fortress-XS 80.2% at 183 ms, Fortress-Base 78.1% at 525 ms, Horizon guard-base 70.0% at 914 ms, PIGuard 45.1% and ProtectAI v2 36.4% at 1,151 ms, keyword rules 16.6%" width="680">

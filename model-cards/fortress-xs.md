@@ -122,7 +122,8 @@ never leaves the page) · [Use it](#use-it) · [How it compares](#how-it-compare
 **A larger sibling:** [Fortress-Base](https://huggingface.co/gantrly/fortress-base)
 (DeBERTa-v3-base, opt-in in Mobius Guard 0.3) catches 68.5% of LLMail-Inject's injections in
 emails and 70.5% of BIPIA's injections inside documents, against 47.4% and 12.9% for
-Fortress-XS on the same held-out sets, and blocks fewer harmless developer messages. It
+Fortress-XS on the same held-out sets (PyTorch numbers; its INT8 file scores 3–8 points
+lower, [#59](https://github.com/gantrly/mobius-guard/issues/59#issuecomment-7698346153)), and blocks fewer harmless developer messages. It
 takes 2.9× the CPU time. Fortress-XS stays Mobius Guard's default.
 
 ## How it compares

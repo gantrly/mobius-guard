@@ -7,11 +7,11 @@ workflow from the same `Dockerfile`, with their build provenance and an SBOM:
 
 | Image | What |
 |---|---|
-| `ghcr.io/gantrly/mobius-guard:0.3.1` (or `:latest`) | The proxy |
-| `ghcr.io/gantrly/mobius-guard:0.3.1-onnx` (or `:onnx`) | The proxy with onnxruntime, for Fortress-XS or Fortress-Base |
+| `ghcr.io/gantrly/mobius-guard:0.3.2` (or `:latest`) | The proxy |
+| `ghcr.io/gantrly/mobius-guard:0.3.2-onnx` (or `:onnx`) | The proxy with onnxruntime, for Fortress-XS or Fortress-Base |
 
 ```sh
-docker run -d --name mobiusguard -p 127.0.0.1:8787:8787 ghcr.io/gantrly/mobius-guard:0.3.1
+docker run -d --name mobiusguard -p 127.0.0.1:8787:8787 ghcr.io/gantrly/mobius-guard:0.3.2
 curl -s http://127.0.0.1:8787/healthz        # {"status":"ok"}
 ```
 

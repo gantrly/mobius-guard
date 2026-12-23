@@ -258,7 +258,7 @@ send(r.flush())
 ```
 
 ```sh
-docker run -p 127.0.0.1:8787:8787 ghcr.io/gantrly/mobius-guard:0.3.1        # or :0.3.1-onnx for Fortress
+docker run -p 127.0.0.1:8787:8787 ghcr.io/gantrly/mobius-guard:0.3.2        # or :0.3.2-onnx for Fortress
 ```
 
 </details>
