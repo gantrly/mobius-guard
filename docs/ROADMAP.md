@@ -50,7 +50,7 @@ Plan for the red-team loop: [decision 0014](decisions/0014-red-team-runner.md) (
 | Gate on the four harmless-text sets; sealed holdout with its hash committed first | **done**: code 2026-11-09; holdout sealed 2026-11-10 ([hash](results/2026-11-10-red-team-holdout.md)) |
 | CLI `mobiusguard-eval redteam`, user guide, tests | **done** 2026-11-09: [docs/red-team.md](red-team.md) |
 | Adaptive attacks: PyRIT PAIR with a local attacker and judge, against 0.2.0 and the patched proxy ([decision 0016](decisions/0016-adaptive-attacks.md)) | code **done** 2026-11-10 (`redteam adapt`); the PyRIT glue is checked on the box with the timing sample, then the 20-prompt small run |
-| First measured run against 0.2.0 with Fortress (paid attacker, after approval), results note | planned |
+| First measured run against 0.2.0 with Fortress (paid attacker, after approval), results note ([decision 0025](decisions/0025-measured-adaptive-run.md): Bedrock models through a local gateway, $18 cap, one prompt per near-duplicate group) | gateway **built** 2026-12-23; next: group count and the small run on the box |
 
 - Train a small permissive classifier (DeBERTa-v3-xsmall / mmBERT-small class) on the GPU
   box; INT8 ONNX; model card with held-out numbers.

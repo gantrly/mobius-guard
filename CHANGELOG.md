@@ -6,6 +6,12 @@ All notable changes, per release. The three packages (`mobiusguard-redact`, `mob
 
 ## Unreleased
 
+- **Adaptive runs with paid models** ([decision 0025](docs/decisions/0025-measured-adaptive-run.md)):
+  `mobiusguard-eval redteam bedrock-gateway` serves Bedrock models to the attacker and the
+  judge through a local OpenAI-compatible endpoint, records each call's tokens and dollars,
+  and stops at a spending cap. `redteam adapt` gains `--per-group` (one prompt per
+  near-duplicate group) and `--shard i/n`; `redteam adapt-count` prints groups and prompts
+  per family; `adapt-summary` adds up several shards.
 - **Dependency updates** (from the lockfile, so they reach the container images): filelock
   4.3.0, which fixes its open security advisories; regex 2026.11.25; uvicorn 0.55.0; uv
   0.14.0 in the image build. For the evaluation and training extras: transformers 5.27.1

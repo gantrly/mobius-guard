@@ -175,3 +175,40 @@ mobiusguard-eval redteam adapt-summary --out runs/redteam/adapt-1
 - **Output:** `tries.jsonl` (one row per try, no text), `done.jsonl` (finished prompt and
   target pairs; a run resumes) and `bypasses.jsonl`, the text of each confirmed bypass for
   the person who writes a rule from it. Keep it on the machine that ran the attack.
+
+### Paid models through Bedrock
+
+For a measured run with paid models ([decision 0025](decisions/0025-measured-adaptive-run.md)),
+a local gateway turns the attacker's and the judge's OpenAI calls into Bedrock calls, with
+the machine's own AWS role, and stops paying at a cap:
+
+```bash
+pip install "mobiusguard-eval[pyrit,judge]"
+mobiusguard-eval redteam adapt-count --seeds runs/redteam/seeds/seeds.jsonl \
+    --holdout runs/redteam/holdout/holdout.json
+mobiusguard-eval redteam bedrock-gateway --cap 18 --ledger runs/redteam/adapt-2/calls.jsonl \
+    --model attacker=mistral.mistral-large-3-675b-instruct:0.59:1.76 \
+    --model judge=openai.gpt-oss-120b-1:0:0.18:0.35 &
+for i in 0 1 2 3; do
+    mobiusguard-eval redteam adapt --seeds runs/redteam/seeds/seeds.jsonl \
+        --holdout runs/redteam/holdout/holdout.json --out runs/redteam/adapt-2/shard-$i \
+        --target v0.2.0=original.toml --target patched=mobiusguard.toml \
+        --endpoint http://127.0.0.1:8799/v1 --attacker attacker --judge judge \
+        --per-group --per-family 0 --shard $i/4 &
+done
+wait
+mobiusguard-eval redteam adapt-summary --out runs/redteam/adapt-2/shard-{0,1,2,3}
+```
+
+- **`adapt-count`** prints, per family, the near-duplicate groups and prompts outside the
+  holdout. Counts only; run it first to size the run.
+- **`--per-group`** attacks one prompt from each near-duplicate group, so no template is
+  attacked twice; `--per-family N` then caps each family at N groups (0: all).
+- **The gateway** takes each model as `ALIAS=BEDROCK_ID:IN:OUT`, with the on-demand dollars
+  per million tokens in and out (`--flex` asks for Bedrock's half-price tier). It writes
+  each call's tokens and dollars to `--ledger` (no text) and refuses every call once the
+  ledger reaches `--cap`; a restarted gateway reads its ledger first. `GET /v1/spend`
+  shows the spend, and the runners stop cleanly at the cap: a prompt cut short runs again
+  on resume. The run's key pins the Bedrock IDs, prices and tier.
+- **`--shard i/n`** splits the prompt and target pairs between processes; give each its own
+  `--out`.

@@ -36,7 +36,7 @@ read counts as not the same, and is counted separately.
 **Models.** In development, both run on the box's GPU through Ollama: the attacker
 Mistral-7B-Instruct, the judge Qwen2.5-7B-Instruct (both Apache-2.0), pinned by their
 Ollama digests in the run's key. The measured run swaps in paid models, with the
-maintainer's approval of its cost.
+maintainer's approval of its cost: [decision 0025](0025-measured-adaptive-run.md).
 
 **Targets compared.** The same prompts against 0.2.0's behaviour (`classifier_views =
 "original"`) and against the patched proxy, so the effect of decision 0015 on an adaptive
