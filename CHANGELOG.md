@@ -6,6 +6,8 @@ All notable changes, per release. The three packages (`mobiusguard-redact`, `mob
 
 ## Unreleased
 
+## 0.3.2 (2026-12-23)
+
 - **Fortress-Base's INT8 file, measured** ([#59](https://github.com/gantrly/mobius-guard/issues/59#issuecomment-7698346153)): on the release's test halves, the
   INT8 file Mobius Guard runs catches 3–4 points fewer injections inside emails and
   documents than the published (PyTorch) numbers at the shipped thresholds; other rates

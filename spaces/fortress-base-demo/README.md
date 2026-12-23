@@ -32,7 +32,8 @@ Tell it whether the text is a user's message or a document: Fortress-Base reads 
 its role and judges a document against a threshold set on harmless documents, as
 [Mobius Guard](https://github.com/gantrly/mobius-guard) does. On held-out data it catches
 70.5% of injections placed inside documents and 68.5% of those in emails, at 1% false
-positives.
+positives. Those are the PyTorch model's numbers; through the INT8 file, as Mobius Guard runs
+it on a CPU, they are 3–8 points lower ([#59](https://github.com/gantrly/mobius-guard/issues/59#issuecomment-7698346153)).
 
 It runs the 308 MB INT8 ONNX model **in your browser**, with onnxruntime-web: your text never
 leaves the page. It is the file Mobius Guard pins, downloaded once and cached. You can switch
