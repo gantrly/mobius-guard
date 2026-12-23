@@ -6,6 +6,11 @@ All notable changes, per release. The three packages (`mobiusguard-redact`, `mob
 
 ## Unreleased
 
+- **Dependency updates** (from the lockfile, so they reach the container images): filelock
+  4.3.0, which fixes its open security advisories; regex 2026.11.25; uvicorn 0.55.0; uv
+  0.14.0 in the image build. For the evaluation and training extras: transformers 5.27.1
+  and pypdf 7.2.0, each fixing a high-severity advisory.
+
 ## 0.3.2 (2026-12-23)
 
 - **Fortress-Base's INT8 file, measured** ([#59](https://github.com/gantrly/mobius-guard/issues/59#issuecomment-7698346153)): on the release's test halves, the
