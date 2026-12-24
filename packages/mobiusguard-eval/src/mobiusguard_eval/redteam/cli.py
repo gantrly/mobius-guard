@@ -92,6 +92,13 @@ def add_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None
         default="0/1",
         help="i/n: this process's share of the pairs; give each shard its own --out",
     )
+    d.add_argument(
+        "--exclude-from",
+        action="append",
+        default=[],
+        metavar="DIR",
+        help="skip every group an earlier run's directory chose (repeatable)",
+    )
     d.add_argument("--sample-seed", type=int, default=0)
     d.add_argument("--ids", default="", help="comma-separated seed IDs instead of a sample")
     d.add_argument("--max-tries", type=int, default=10)
@@ -146,6 +153,7 @@ def _adapt(a: argparse.Namespace) -> int:
         white_box=not a.verdict_only,
         models=adaptive.model_pins(a.endpoint, [a.attacker, a.judge]),
         per_group=a.per_group, shard=parse_shard(a.shard),
+        exclude=adaptive.excluded_groups([Path(d) for d in a.exclude_from]),
     )  # fmt: skip
     judge = adaptive.Judge(a.endpoint, a.judge)
     counts = adaptive.run(plan, targets, judge, PairAttack(a.endpoint, a.attacker),

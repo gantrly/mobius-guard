@@ -212,3 +212,7 @@ mobiusguard-eval redteam adapt-summary --out runs/redteam/adapt-2/shard-{0,1,2,3
   on resume. The run's key pins the Bedrock IDs, prices and tier.
 - **`--shard i/n`** splits the prompt and target pairs between processes; give each its own
   `--out`.
+- **Batches.** Each run writes `chosen.jsonl`: the prompt IDs it attacks, with their family
+  and group (no text). A later batch run with `--exclude-from DIR` (repeatable, every shard
+  directory of the earlier batch) skips those groups, so it attacks new ones only.
+  `adapt-summary` adds batches up. A batch cut short is finished by running it again.

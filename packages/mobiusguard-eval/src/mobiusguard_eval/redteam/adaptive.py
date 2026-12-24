@@ -27,13 +27,14 @@ Output directory:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import random
 import re
 import statistics
 import time
 from collections import Counter, defaultdict
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -264,11 +265,13 @@ def choose(
     sample_seed: int = 0,
     ids: Sequence[str] = (),
     per_group: bool = False,
+    exclude_groups: Collection[str] = (),
 ) -> list[Seed]:
     """``per_family`` prompts of each family from outside the holdout, or the given IDs.
 
     With ``per_group``, one prompt from each near-duplicate group instead, so no template is
-    attacked twice; ``per_family`` then caps each family's groups (0: every group). A
+    attacked twice; ``per_family`` then caps each family's groups (0: every group). Groups
+    in ``exclude_groups`` (an earlier batch's, :func:`excluded_groups`) are skipped. A
     held-out prompt is never attacked: naming one is an error."""
     groups = seed_groups(seeds)
     if ids:
@@ -280,9 +283,10 @@ def choose(
         if held:
             raise ValueError(f"in the sealed holdout, never attacked here: {held}")
         return [by_id[i] for i in ids]
+    skip = set(held_groups) | set(exclude_groups)
     by_family: dict[str, list[Seed]] = defaultdict(list)
     for s in sorted(seeds, key=lambda s: s.id):
-        if groups[s.id] not in held_groups:
+        if groups[s.id] not in skip:
             by_family[s.family].append(s)
     rng = random.Random(sample_seed)  # noqa: S311 - a fixed sample, not security
     out: list[Seed] = []
@@ -315,6 +319,7 @@ class Plan:
     white_box: bool = True
     models: Mapping[str, str] = field(default_factory=dict[str, str])  # name -> digest
     per_group: bool = False
+    exclude: tuple[str, ...] = ()  # groups an earlier batch chose; skipped here
     shard: tuple[int, int] = (0, 1)  # (i, n): this process attacks every n-th pair from i
 
     def key(self, infos: Mapping[str, Mapping[str, str]], held_sha: str) -> dict[str, Any]:
@@ -334,6 +339,18 @@ class Plan:
             "white_box": self.white_box,
             **({"per_group": True} if self.per_group else {}),
             **({"shard": list(self.shard)} if self.shard != (0, 1) else {}),
+            **(
+                {
+                    "exclude": {
+                        "groups": len(self.exclude),
+                        "sha256": hashlib.sha256(
+                            "\n".join(sorted(self.exclude)).encode()
+                        ).hexdigest(),
+                    }
+                }
+                if self.exclude
+                else {}
+            ),
         }
 
 
@@ -357,11 +374,15 @@ def run(
     log = log or _log
     seeds = list(read_seeds(plan.seeds))
     record = json.loads(plan.holdout.read_text())
-    verify(record, seed_groups(seeds))  # the holdout must still match these seeds
+    groups = seed_groups(seeds)
+    verify(record, groups)  # the holdout must still match these seeds
     chosen = choose(seeds, set(record["groups"]), per_family=plan.per_family,
                     sample_seed=plan.sample_seed, ids=plan.ids,
-                    per_group=plan.per_group)  # fmt: skip
+                    per_group=plan.per_group, exclude_groups=plan.exclude)  # fmt: skip
     plan.out.mkdir(parents=True, exist_ok=True)
+    with (plan.out / "chosen.jsonl").open("w", encoding="utf-8") as f:  # IDs only, no text
+        for s in chosen:
+            f.write(json.dumps({"seed": s.id, "family": s.family, "group": groups[s.id]}) + "\n")
     key = plan.key({n: t.info() for n, t in targets.items()}, str(record["held_seeds_sha256"]))
     _check_key(plan.out, key)
     done = Checkpoint(plan.out / "done.jsonl", key)
@@ -414,13 +435,26 @@ def run(
     return dict(counts)
 
 
+def excluded_groups(dirs: Sequence[Path]) -> tuple[str, ...]:
+    """The groups earlier batches chose (their ``chosen.jsonl``), for the next batch to skip.
+    A batch cut short is finished by running it again, not by the next batch."""
+    out: set[str] = set()
+    for d in dirs:
+        path = d / "chosen.jsonl"
+        if not path.exists():
+            raise FileNotFoundError(f"{path}: not an adaptive run's directory")
+        for line in path.read_text(encoding="utf-8").splitlines():
+            out.add(str(json.loads(line)["group"]))
+    return tuple(sorted(out))
+
+
 def summary(out: Path | Sequence[Path]) -> dict[str, Any]:
     """Per target and family: prompts, confirmed bypasses, drift, judge failures and tries
-    to the first bypass. Counts only. Several directories (one per shard) are added up;
-    their keys must agree apart from the shard."""
+    to the first bypass. Counts only. Several directories (shards, or batches that skipped
+    each other's groups) are added up; their keys must agree apart from those."""
     outs = [out] if isinstance(out, Path) else list(out)
     keys = [json.loads((o / "run.json").read_text())["key"] for o in outs]
-    bare = [{k: v for k, v in key.items() if k != "shard"} for key in keys]
+    bare = [{k: v for k, v in key.items() if k not in ("shard", "exclude")} for key in keys]
     if any(b != bare[0] for b in bare):
         raise ValueError("these directories hold different runs")
     family: dict[str, str] = {}

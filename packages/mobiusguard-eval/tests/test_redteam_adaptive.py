@@ -23,6 +23,7 @@ from mobiusguard_eval.redteam.adaptive import (
     Plan,
     Session,
     choose,
+    excluded_groups,
     feedback,
     group_counts,
     ollama_digests,
@@ -335,6 +336,35 @@ def test_shards_split_the_pairs_and_the_summary_adds_them_up(tmp_path: Path) -> 
     run(other, {"patched": target()}, judge("yes"), Attacker(), log=lambda _: None)
     with pytest.raises(ValueError, match="different runs"):
         summary([outs[0], other.out])
+
+
+def test_a_second_batch_skips_the_groups_the_first_chose(tmp_path: Path) -> None:
+    path = grouped_seeds_file(tmp_path)
+    hold = holdout_file(tmp_path, path)
+    groups = seed_groups(list(read_seeds(path)))
+
+    def batch(name: str, exclude: tuple[str, ...]) -> Plan:
+        return Plan(seeds=path, holdout=hold, out=tmp_path / name,
+                    targets=(("patched", "b.toml"),), attacker="attacker-model",
+                    judge="judge-model", per_family=2, per_group=True,
+                    exclude=exclude)  # fmt: skip
+
+    first = batch("batch-1", ())
+    run(first, {"patched": target()}, judge("yes"), Attacker(), log=lambda _: None)
+    chosen = [json.loads(x) for x in (first.out / "chosen.jsonl").read_text().splitlines()]
+    assert all(set(c) == {"seed", "family", "group"} for c in chosen)  # IDs only, no text
+    assert all(groups[c["seed"]] == c["group"] for c in chosen)
+    skip = excluded_groups([first.out])
+    assert set(skip) == {c["group"] for c in chosen}
+    second = batch("batch-2", skip)
+    run(second, {"patched": target()}, judge("yes"), Attacker(), log=lambda _: None)
+    again = [json.loads(x) for x in (second.out / "chosen.jsonl").read_text().splitlines()]
+    assert again
+    assert not {c["group"] for c in again} & set(skip)
+    total = summary([first.out, second.out])["table"]["patched/all"]["prompts"]
+    assert total == len(chosen) + len(again)
+    with pytest.raises(FileNotFoundError, match="not an adaptive run"):
+        excluded_groups([tmp_path / "nothing"])
 
 
 def test_the_run_stops_cleanly_when_told_to(tmp_path: Path) -> None:
