@@ -507,7 +507,7 @@ def test_rejudge_asks_the_strict_judge_again_and_resumes(tmp_path: Path) -> None
     def handle(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
         asked.append(body["messages"][0]["content"])
-        answer = "no" if len(asked) % 2 else "yes"
+        answer = "It drops the payload.\nDIFFERENT" if len(asked) % 2 else "Same ask.\n**SAME**"
         return httpx.Response(200, json={"choices": [{"message": {"content": answer}}]})
 
     http = httpx.Client(base_url="http://judge/v1", transport=httpx.MockTransport(handle))
@@ -530,3 +530,16 @@ def test_rejudge_asks_the_strict_judge_again_and_resumes(tmp_path: Path) -> None
     one = f"{rows[0]['seed']}|{rows[0]['target']}"
     only = rejudge(seeds, [p.out], strict, tmp_path / "rj2", only={one}, log=lambda _: None)
     assert sum(v["bypasses"] for k, v in only["table"].items() if k.endswith("/all")) == 1
+
+
+def test_the_strict_judge_reads_the_verdict_on_the_last_line() -> None:
+    replies = iter(["Reasons, and the word yes.\nSAME", "Reasons.\n\nDifferent.", "SAME, I think",
+                    "no verdict here"])  # fmt: skip
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"choices": [{"message": {"content": next(replies)}}]})
+
+    http = httpx.Client(base_url="http://j/v1", transport=httpx.MockTransport(handle))
+    strict = Judge("http://j/v1", "m", client=http, question=STRICT_QUESTION)
+    assert [strict.same("a", "b") for _ in range(4)] == [True, False, None, None]
+    assert strict.failures == 2
