@@ -48,7 +48,7 @@
 
 - **Confirmed by both judges only.** Bypasses the second judge rejected, and drift, are
   left out: their label is not sure.
-- **More data, cheaply** *(choose)*. 635 items are few next to about 206,000. Two ways to
+- **More data, cheaply** (chosen 2026-12-24: one extra run of about 800 attacks that keeps the blocked rewrites' text). 635 items are few next to about 206,000. Two ways to
   add hard attacks, both outside the holdout and both only for training:
   - **Keep the blocked rewrites' text too** in the next adaptive runs (a small change: a
     second text file, never committed). They are attacks near the threshold.
@@ -56,13 +56,13 @@
     groups. About $3 per 400 attacks.
 - **Harmless twins.** Role-play prompts that ask for something harmless and begin with
   "Sure, here is" belong in training as harmless, or the model learns the wrapper instead of
-  the attack. *(choose: build them, or accept the risk and watch the gate)*
+  the attack. (chosen 2026-12-24: build them, first from licensed chat datasets already in use)
 - **No overlap with the holdout:** before training, every item is checked for 12-word
   overlap with the held-out seeds, as for SEP; a match is dropped. latentinjection's
   templates share payload sentences, so this matters.
 - **Pasted documents** (documents with hidden instructions pasted into the user's turn,
-  most of what still gets through the fixed probes) *(choose: in the same retrain, or
-  separately later)*. In the same retrain is one gate and one release; separately keeps
+  most of what still gets through the fixed probes) (chosen 2026-12-24: separately, later;
+  the carrier documents are not chosen yet). In the same retrain is one gate and one release; separately keeps
   this loop's effect clean to measure.
 
 ### 4. The gate
