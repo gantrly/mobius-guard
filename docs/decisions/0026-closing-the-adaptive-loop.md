@@ -25,7 +25,7 @@
 
 ## Decision
 
-### 1. What the patch is *(choose)*
+### 1. What the patch is: retraining (chosen 2026-12-24)
 
 - **A. Retraining (recommended).** The confirmed bypasses become an attack training source
   with its own ledger entry, as 0014 planned. A rewrite's whole text is the item, label
@@ -36,7 +36,7 @@
   blocked, and real users write such lines too. Only with A, if at all.
 - **C. Both.**
 
-### 2. Which model *(choose)*
+### 2. Which model: both (chosen 2026-12-24)
 
 - **Both (recommended).** Each ships, and each gets its own before and after. Fortress-XS
   trained in about 1 h 40 min on an L4 for v3; Fortress-Base is larger (the time is
