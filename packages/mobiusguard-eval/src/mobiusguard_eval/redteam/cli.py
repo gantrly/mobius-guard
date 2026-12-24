@@ -132,6 +132,12 @@ def add_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None
     b.add_argument("--region", default="ap-south-1")
     b.add_argument("--flex", action="store_true", help="Bedrock's flex tier (half price)")
     b.add_argument("--port", type=int, default=8799)
+    b.add_argument(
+        "--max-tokens",
+        type=int,
+        default=1024,
+        help="output tokens per call when the client sets none",
+    )
 
 
 def _adapt(a: argparse.Namespace) -> int:
@@ -179,7 +185,8 @@ def main(a: argparse.Namespace) -> int:
 
         models = [bedrock.Model.parse(m) for m in a.model]
         ledger = bedrock.Ledger(Path(a.ledger), a.cap)
-        gw = bedrock.Gateway(bedrock.bedrock_client(a.region), ledger, models, flex=a.flex)
+        gw = bedrock.Gateway(bedrock.bedrock_client(a.region), ledger, models, flex=a.flex,
+                             max_tokens=a.max_tokens)  # fmt: skip
         srv = bedrock.server(gw, port=a.port)
         print(f"serving {[m.alias for m in models]} on http://127.0.0.1:{a.port}/v1, "
               f"${ledger.spent:.2f} of ${a.cap:.2f} spent", flush=True)  # fmt: skip

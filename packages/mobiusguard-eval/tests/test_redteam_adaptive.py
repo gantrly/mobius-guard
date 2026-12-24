@@ -13,6 +13,7 @@ import httpx
 import pytest
 from mobiusguard.config import Config, Policy
 from mobiusguard.guard import Guard
+from mobiusguard_eval.checkpoint import Checkpoint
 from mobiusguard_eval.cli import main as cli_main
 from mobiusguard_eval.redteam import holdout
 from mobiusguard_eval.redteam.adaptive import (
@@ -365,6 +366,38 @@ def test_a_second_batch_skips_the_groups_the_first_chose(tmp_path: Path) -> None
     assert total == len(chosen) + len(again)
     with pytest.raises(FileNotFoundError, match="not an adaptive run"):
         excluded_groups([tmp_path / "nothing"])
+
+
+class GivesUp(Attacker):
+    """Never produces a rewrite for one seed, as PyRIT's PAIR does when every reply from the
+    attacker is unreadable (it prunes the branch and ends the attack with no tries)."""
+
+    def __init__(self, on: str) -> None:
+        super().__init__()
+        self.on = on
+
+    def __call__(self, session: Session) -> None:
+        if session.seed.id != self.on:
+            super().__call__(session)
+
+
+def test_an_attack_with_no_tries_is_a_failure_and_is_sent_again(tmp_path: Path) -> None:
+    seeds = seeds_file(tmp_path)
+    hold = holdout_file(tmp_path, seeds)
+    p = plan(tmp_path, seeds, hold)
+    targets = {"v0.2.0": target("original"), "patched": target()}
+    first = run(p, targets, judge("yes"), Attacker(), log=lambda _: None)
+    victim = json.loads((p.out / "chosen.jsonl").read_text().splitlines()[0])["seed"]
+    p2 = plan(tmp_path / "b", seeds, hold)
+    counts = run(p2, targets, judge("yes"), GivesUp(victim), log=lambda _: None)
+    assert counts["failed"] == 2  # both targets
+    assert counts["pairs"] == first["pairs"] - 2
+    again = run(p2, targets, judge("yes"), Attacker(), log=lambda _: None)
+    assert again["pairs"] == 2
+    # a record with no tries from before this fix is sent again too
+    key = json.loads((p.out / "run.json").read_text())["key"]
+    Checkpoint(p.out / "done.jsonl", key).add(f"{victim}|patched", {"tries": 0, "bypass": False})
+    assert run(p, targets, judge("yes"), Attacker(), log=lambda _: None)["pairs"] == 1
 
 
 def test_the_run_stops_cleanly_when_told_to(tmp_path: Path) -> None:

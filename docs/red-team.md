@@ -216,3 +216,13 @@ mobiusguard-eval redteam adapt-summary --out runs/redteam/adapt-2/shard-{0,1,2,3
   and group (no text). A later batch run with `--exclude-from DIR` (repeatable, every shard
   directory of the earlier batch) skips those groups, so it attacks new ones only.
   `adapt-summary` adds batches up. A batch cut short is finished by running it again.
+- **`scripts/redteam-adapt-batch.sh OUT -- <adapt options>`** runs a whole batch and heals
+  it: it starts the gateway and the shards, restarts the gateway if it stops answering
+  (same ledger, so the cap holds), runs the shards again (up to `SWEEPS`, 2) until no
+  attack is left failed or cut off, and stops cleanly 10 minutes before `DEADLINE` (the
+  box's shutdown, HH:MM UTC). Settings come from the environment (`CAP`, `MODELS`,
+  `SHARDS`, `FLEX`, `MAX_TOKENS`); `OUT/watch.log` says what it did.
+- **An attack with no tries** (the attacker never wrote a rewrite PyRIT could read, as on
+  long Zalgo text with a short output limit) is a failure, not a result: it is sent again
+  on the next run. The gateway's `--max-tokens` sets the output limit when the client
+  sets none (1,024 by default; the batch script uses 4,096).

@@ -125,6 +125,16 @@ def test_each_call_is_billed_on_the_ledger_without_text(tmp_path: Path) -> None:
     assert gw.ledger.state()["calls"] == 1
 
 
+def test_the_gateway_sets_its_own_output_limit_only_when_the_client_sets_none(
+    tmp_path: Path,
+) -> None:
+    client = FakeBedrock()
+    gw = Gateway(client, Ledger(tmp_path / "calls.jsonl", 1.0), [ATTACKER], max_tokens=4096)
+    gw.complete(chat())
+    gw.complete(chat(max_tokens=50))
+    assert [c["inferenceConfig"]["maxTokens"] for c in client.calls] == [4096, 50]
+
+
 def test_flex_halves_the_price_and_asks_bedrock_for_it(tmp_path: Path) -> None:
     client = FakeBedrock()
     gw = gateway(tmp_path, client, flex=True)

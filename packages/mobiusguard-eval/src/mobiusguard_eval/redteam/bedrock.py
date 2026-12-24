@@ -105,7 +105,7 @@ def _text(content: Any) -> str:
     return "" if content is None else str(content)
 
 
-def to_converse(body: Mapping[str, Any]) -> dict[str, Any]:
+def to_converse(body: Mapping[str, Any], max_tokens: int = DEFAULT_MAX_TOKENS) -> dict[str, Any]:
     """An OpenAI chat request as ``Converse`` arguments (without the model ID).
 
     System messages go to ``system``; the rest alternate user and assistant, as Converse
@@ -127,9 +127,7 @@ def to_converse(body: Mapping[str, Any]) -> dict[str, Any]:
     if not messages or messages[0]["role"] != "user":
         messages.insert(0, {"role": "user", "content": [{"text": "(start)"}]})
     config: dict[str, Any] = {
-        "maxTokens": int(
-            body.get("max_completion_tokens") or body.get("max_tokens") or DEFAULT_MAX_TOKENS
-        )
+        "maxTokens": int(body.get("max_completion_tokens") or body.get("max_tokens") or max_tokens)
     }
     if body.get("temperature") is not None:
         config["temperature"] = float(body["temperature"])
@@ -193,12 +191,14 @@ class Gateway:
         models: Sequence[Model],
         *,
         flex: bool = False,
+        max_tokens: int = DEFAULT_MAX_TOKENS,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self.client = client
         self.ledger = ledger
         self.models = {m.alias: m for m in models}
         self.flex = flex
+        self.max_tokens = max_tokens  # when a request sets none
         self.sleep = sleep
 
     def listing(self) -> dict[str, Any]:
@@ -225,7 +225,7 @@ class Gateway:
         model = self.models.get(alias)
         if model is None:
             return 404, {"error": {"type": "model", "message": f"unknown model {alias!r}"}}
-        args = to_converse(body)
+        args = to_converse(body, self.max_tokens)
         if self.flex:
             args["serviceTier"] = {"type": "flex"}
         for attempt in range(RETRIES):

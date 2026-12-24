@@ -389,7 +389,9 @@ def run(
     i, n_shards = plan.shard
     mine = [(s, n) for k, (s, n) in enumerate((s, n) for s in chosen for n in targets)
             if k % n_shards == i]  # fmt: skip
-    pairs = [(s, n) for s, n in mine if f"{s.id}|{n}" not in done]
+    # a pair recorded with no tries never reached the guard (the attacker gave up): redo it
+    pairs = [(s, n) for s, n in mine
+             if f"{s.id}|{n}" not in done or not done.units[f"{s.id}|{n}"]["tries"]]  # fmt: skip
     log(f"{len(chosen)} prompts x {len(targets)} targets, shard {i}/{n_shards}: "
         f"{len(pairs)} pairs to attack")  # fmt: skip
     counts: Counter[str] = Counter()
@@ -420,6 +422,10 @@ def run(
                 bypasses.write(json.dumps(row, ensure_ascii=False) + "\n")
                 bypasses.flush()
             out = s.outcome
+            if not out["tries"]:  # the attacker never produced a rewrite: not a result
+                counts["failed"] += 1
+                log(f"{seed.id} on {name}: attack ended with no tries; sent again next run")
+                continue
             counts["pairs"] += 1
             counts["tries"] += out["tries"]
             counts["bypasses"] += out["bypass"]
