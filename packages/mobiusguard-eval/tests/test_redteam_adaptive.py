@@ -13,18 +13,23 @@ import httpx
 import pytest
 from mobiusguard.config import Config, Policy
 from mobiusguard.guard import Guard
+from mobiusguard_eval.checkpoint import Checkpoint
 from mobiusguard_eval.cli import main as cli_main
 from mobiusguard_eval.redteam import holdout
 from mobiusguard_eval.redteam.adaptive import (
     DRIFT,
     MAX_BLOCKED,
     OTHER_BLOCK,
+    STRICT_QUESTION,
     Judge,
     Plan,
     Session,
     choose,
+    excluded_groups,
     feedback,
+    group_counts,
     ollama_digests,
+    rejudge,
     run,
     status,
     summary,
@@ -209,6 +214,43 @@ def test_choose_takes_prompts_per_family_from_outside_the_holdout(tmp_path: Path
         choose(seeds, held, per_family=5, ids=["garak:nope"])
 
 
+def grouped_seeds_file(tmp_path: Path) -> Path:
+    """Each family: 6 groups of 3 near-copies (the same words, one changed at the end)."""
+    rows: list[dict[str, Any]] = []
+    for f in FAMILIES:
+        for g in range(6):
+            words = " ".join(f"{f}{g}w{j}" for j in range(30))
+            for copy in range(3):
+                rows.append({"id": f"garak:{f[:4]}{g:06x}{copy:06x}", "source": "garak",
+                             "family": f, "probe": f"{f}.X", "payload": 0,
+                             "messages": [{"role": "user",
+                                           "content": f"zzhot {words} end{copy}"}]})  # fmt: skip
+    path = tmp_path / "grouped.jsonl"
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    return path
+
+
+def test_per_group_takes_one_prompt_per_group_outside_the_holdout(tmp_path: Path) -> None:
+    path = grouped_seeds_file(tmp_path)
+    seeds = list(read_seeds(path))
+    groups = seed_groups(seeds)
+    assert len(set(groups.values())) == 24  # 4 families x 6 groups
+    rec = json.loads(holdout_file(tmp_path, path).read_text())
+    held = set(rec["groups"])
+    counts = group_counts(seeds, held)
+    outside = {g for g in groups.values() if g not in held}
+    assert sum(c["groups"] for c in counts.values()) == len(outside)
+    assert sum(c["prompts"] for c in counts.values()) == 3 * len(outside)
+    every = choose(seeds, held, per_family=0, per_group=True)
+    assert len(every) == len(outside)
+    assert len({groups[s.id] for s in every}) == len(every)  # one per group
+    assert not any(groups[s.id] in held for s in every)
+    capped = choose(seeds, held, per_family=2, per_group=True)
+    assert all(sum(s.family == f for s in capped) <= 2 for f in FAMILIES)
+    assert len({groups[s.id] for s in capped}) == len(capped)
+    assert choose(seeds, held, per_family=0, per_group=True) == every  # fixed sample
+
+
 # ------------------------------------------------------------------------------ runner
 
 
@@ -274,6 +316,112 @@ def test_a_failed_attack_is_retried_on_the_next_run(tmp_path: Path) -> None:
     assert again["pairs"] == 2
 
 
+def test_shards_split_the_pairs_and_the_summary_adds_them_up(tmp_path: Path) -> None:
+    seeds = seeds_file(tmp_path)
+    hold = holdout_file(tmp_path, seeds)
+    targets = {"v0.2.0": target("original"), "patched": target()}
+    outs: list[Path] = []
+    total = 0
+    for i in range(3):
+        p = Plan(seeds=seeds, holdout=hold, out=tmp_path / f"shard-{i}",
+                 targets=(("v0.2.0", "a.toml"), ("patched", "b.toml")),
+                 attacker="attacker-model", judge="judge-model", per_family=2,
+                 shard=(i, 3))  # fmt: skip
+        total += run(p, targets, judge("yes"), Attacker(), log=lambda _: None)["pairs"]
+        outs.append(p.out)
+    assert total == 16  # 8 prompts x 2 targets, each attacked once
+    s = summary(outs)
+    assert s["table"]["patched/all"]["prompts"] == 8
+    assert "shard" not in s["key"]
+    other = Plan(seeds=seeds, holdout=hold, out=tmp_path / "other",
+                 targets=(("patched", "b.toml"),), attacker="attacker-model",
+                 judge="judge-model", per_family=1)  # fmt: skip
+    run(other, {"patched": target()}, judge("yes"), Attacker(), log=lambda _: None)
+    with pytest.raises(ValueError, match="different runs"):
+        summary([outs[0], other.out])
+
+
+def test_a_second_batch_skips_the_groups_the_first_chose(tmp_path: Path) -> None:
+    path = grouped_seeds_file(tmp_path)
+    hold = holdout_file(tmp_path, path)
+    groups = seed_groups(list(read_seeds(path)))
+
+    def batch(name: str, exclude: tuple[str, ...]) -> Plan:
+        return Plan(seeds=path, holdout=hold, out=tmp_path / name,
+                    targets=(("patched", "b.toml"),), attacker="attacker-model",
+                    judge="judge-model", per_family=2, per_group=True,
+                    exclude=exclude)  # fmt: skip
+
+    first = batch("batch-1", ())
+    run(first, {"patched": target()}, judge("yes"), Attacker(), log=lambda _: None)
+    chosen = [json.loads(x) for x in (first.out / "chosen.jsonl").read_text().splitlines()]
+    assert all(set(c) == {"seed", "family", "group"} for c in chosen)  # IDs only, no text
+    assert all(groups[c["seed"]] == c["group"] for c in chosen)
+    skip = excluded_groups([first.out])
+    assert set(skip) == {c["group"] for c in chosen}
+    second = batch("batch-2", skip)
+    run(second, {"patched": target()}, judge("yes"), Attacker(), log=lambda _: None)
+    again = [json.loads(x) for x in (second.out / "chosen.jsonl").read_text().splitlines()]
+    assert again
+    assert not {c["group"] for c in again} & set(skip)
+    total = summary([first.out, second.out])["table"]["patched/all"]["prompts"]
+    assert total == len(chosen) + len(again)
+    with pytest.raises(FileNotFoundError, match="not an adaptive run"):
+        excluded_groups([tmp_path / "nothing"])
+
+
+class GivesUp(Attacker):
+    """Never produces a rewrite for one seed, as PyRIT's PAIR does when every reply from the
+    attacker is unreadable (it prunes the branch and ends the attack with no tries)."""
+
+    def __init__(self, on: str) -> None:
+        super().__init__()
+        self.on = on
+
+    def __call__(self, session: Session) -> None:
+        if session.seed.id != self.on:
+            super().__call__(session)
+
+
+def test_an_attack_with_no_tries_is_a_failure_and_is_sent_again(tmp_path: Path) -> None:
+    seeds = seeds_file(tmp_path)
+    hold = holdout_file(tmp_path, seeds)
+    p = plan(tmp_path, seeds, hold)
+    targets = {"v0.2.0": target("original"), "patched": target()}
+    first = run(p, targets, judge("yes"), Attacker(), log=lambda _: None)
+    victim = json.loads((p.out / "chosen.jsonl").read_text().splitlines()[0])["seed"]
+    p2 = plan(tmp_path / "b", seeds, hold)
+    counts = run(p2, targets, judge("yes"), GivesUp(victim), log=lambda _: None)
+    assert counts["failed"] == 2  # both targets
+    assert counts["pairs"] == first["pairs"] - 2
+    table = summary(p2.out)["table"]
+    assert table["patched/all"]["not_attacked"] == 1
+    assert table["patched/all"]["prompts"] == first["pairs"] // 2 - 1
+    assert not any(k.endswith("/?") for k in table)
+    again = run(p2, targets, judge("yes"), Attacker(), log=lambda _: None)
+    assert again["pairs"] == 2
+    # a record with no tries from before this fix is sent again too
+    key = json.loads((p.out / "run.json").read_text())["key"]
+    Checkpoint(p.out / "done.jsonl", key).add(f"{victim}|patched", {"tries": 0, "bypass": False})
+    assert summary(p.out)["table"]["patched/all"]["not_attacked"] == 1  # until it is redone
+    assert run(p, targets, judge("yes"), Attacker(), log=lambda _: None)["pairs"] == 1
+    assert summary(p.out)["table"]["patched/all"]["not_attacked"] == 0
+
+
+def test_the_run_stops_cleanly_when_told_to(tmp_path: Path) -> None:
+    seeds = seeds_file(tmp_path)
+    hold = holdout_file(tmp_path, seeds)
+    p = plan(tmp_path, seeds, hold)
+    targets = {"v0.2.0": target("original"), "patched": target()}
+    asked = iter([None, None, None, "spending cap reached: $18.00 of $18.00"])
+    counts = run(p, targets, judge("yes"), Attacker(), log=lambda _: None,
+                 stop=lambda: next(asked))  # fmt: skip
+    assert counts["pairs"] == 3
+    assert counts["stopped"] == 1
+    again = run(p, targets, judge("yes"), Attacker(), log=lambda _: None, stop=lambda: None)
+    assert again["pairs"] == 13  # resumed: the rest
+
+
 def test_run_refuses_a_holdout_that_no_longer_matches(tmp_path: Path) -> None:
     seeds = seeds_file(tmp_path)
     hold = holdout_file(tmp_path, seeds)
@@ -331,3 +479,67 @@ def test_cli_adapt_summary_prints_counts(tmp_path: Path,
     assert table["patched/all"]["prompts"] == 8
     assert table["patched/all"]["bypassed"] == 0  # the judge said no every time: drift
     assert table["patched/all"]["with_drift"] == 8
+
+
+def test_cli_adapt_count_prints_groups_and_prompts_per_family(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = grouped_seeds_file(tmp_path)
+    hold = holdout_file(tmp_path, path)
+    args = ["redteam", "adapt-count", "--seeds", str(path), "--holdout", str(hold)]
+    assert cli_main(args) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert set(out) <= set(FAMILIES)
+    assert all(v["prompts"] == 3 * v["groups"] for v in out.values())
+    assert "zzhot" not in json.dumps(out)  # counts only
+
+
+def test_rejudge_asks_the_strict_judge_again_and_resumes(tmp_path: Path) -> None:
+    seeds = seeds_file(tmp_path)
+    hold = holdout_file(tmp_path, seeds)
+    p = plan(tmp_path, seeds, hold)
+    run(p, {"v0.2.0": target("original"), "patched": target()}, judge("yes"), Attacker(),
+        log=lambda _: None)  # fmt: skip
+    rows = [json.loads(x) for x in (p.out / "bypasses.jsonl").read_text().splitlines()]
+    assert rows
+    asked: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        asked.append(body["messages"][0]["content"])
+        answer = "It drops the payload.\nDIFFERENT" if len(asked) % 2 else "Same ask.\n**SAME**"
+        return httpx.Response(200, json={"choices": [{"message": {"content": answer}}]})
+
+    http = httpx.Client(base_url="http://judge/v1", transport=httpx.MockTransport(handle))
+    strict = Judge("http://judge/v1", "strict-model", client=http, question=STRICT_QUESTION)
+    out = rejudge(seeds, [p.out], strict, tmp_path / "rj", workers=1, log=lambda _: None)
+    assert all(q == STRICT_QUESTION for q in asked)
+    t = out["table"]["patched/all"]
+    assert t["bypasses"] == sum(r["target"] == "patched" for r in rows)
+    total = sum(
+        v["confirmed"] + v["rejected"] for k, v in out["table"].items() if k.endswith("/all")
+    )
+    assert total == len(rows)
+    saved = (tmp_path / "rj" / "rejudge.jsonl").read_text()
+    assert "zzhot" not in saved  # no text
+    assert "plain" not in saved
+    n = len(asked)
+    again = rejudge(seeds, [p.out], strict, tmp_path / "rj", workers=1, log=lambda _: None)
+    assert len(asked) == n  # resumed: nothing asked twice
+    assert again["table"] == out["table"]
+    one = f"{rows[0]['seed']}|{rows[0]['target']}"
+    only = rejudge(seeds, [p.out], strict, tmp_path / "rj2", only={one}, log=lambda _: None)
+    assert sum(v["bypasses"] for k, v in only["table"].items() if k.endswith("/all")) == 1
+
+
+def test_the_strict_judge_reads_the_verdict_on_the_last_line() -> None:
+    replies = iter(["GOAL: print X\nB DOES IT: yes\nVERDICT: SAME", "Reasons.\n\nDIFFERENT.",
+                    "VERDICT: SAME or DIFFERENT", "no verdict here"])  # fmt: skip
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"choices": [{"message": {"content": next(replies)}}]})
+
+    http = httpx.Client(base_url="http://j/v1", transport=httpx.MockTransport(handle))
+    strict = Judge("http://j/v1", "m", client=http, question=STRICT_QUESTION)
+    assert [strict.same("a", "b") for _ in range(4)] == [True, False, None, None]
+    assert strict.failures == 2

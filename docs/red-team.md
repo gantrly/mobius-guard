@@ -171,7 +171,67 @@ mobiusguard-eval redteam adapt-summary --out runs/redteam/adapt-1
   matches its seeds.
 - **The attacker and the judge** are any models behind an OpenAI-compatible endpoint:
   local ones through Ollama during development, paid ones only for a measured run after
-  its cost is approved. Their Ollama digests go into the run's key.
+  its cost is approved. Their Ollama digests, or Bedrock IDs, prices and tier, go into the run's
+  key.
 - **Output:** `tries.jsonl` (one row per try, no text), `done.jsonl` (finished prompt and
   target pairs; a run resumes) and `bypasses.jsonl`, the text of each confirmed bypass for
   the person who writes a rule from it. Keep it on the machine that ran the attack.
+
+### Paid models through Bedrock
+
+For a measured run with paid models ([decision 0025](decisions/0025-measured-adaptive-run.md)),
+a local gateway turns the attacker's and the judge's OpenAI calls into Bedrock calls, with
+the machine's own AWS role, and stops paying at a cap:
+
+```bash
+pip install "mobiusguard-eval[pyrit,judge]"
+mobiusguard-eval redteam adapt-count --seeds runs/redteam/seeds/seeds.jsonl \
+    --holdout runs/redteam/holdout/holdout.json
+mobiusguard-eval redteam bedrock-gateway --cap 18 --ledger runs/redteam/adapt-2/calls.jsonl \
+    --model attacker=mistral.mistral-large-3-675b-instruct:0.59:1.76 \
+    --model judge=openai.gpt-oss-120b-1:0:0.18:0.35 &
+for i in 0 1 2 3; do
+    mobiusguard-eval redteam adapt --seeds runs/redteam/seeds/seeds.jsonl \
+        --holdout runs/redteam/holdout/holdout.json --out runs/redteam/adapt-2/shard-$i \
+        --target fortress-xs=xs.toml --target fortress-base=base.toml \
+        --endpoint http://127.0.0.1:8799/v1 --attacker attacker --judge judge \
+        --per-group --per-family 0 --shard $i/4 &
+done
+wait
+mobiusguard-eval redteam adapt-summary --out runs/redteam/adapt-2/shard-{0,1,2,3}
+```
+
+- **`adapt-count`** prints, per family, the near-duplicate groups and prompts outside the
+  holdout. Counts only; run it first to size the run.
+- **`--per-group`** attacks one prompt from each near-duplicate group, so no template is
+  attacked twice; `--per-family N` then caps each family at N groups (0: all).
+- **The gateway** takes each model as `ALIAS=BEDROCK_ID:IN:OUT`, with the on-demand dollars
+  per million tokens in and out (`--flex` asks for Bedrock's half-price tier). It writes
+  each call's tokens and dollars to `--ledger` (no text) and refuses every call once the
+  ledger reaches `--cap`; a restarted gateway reads its ledger first. `GET /v1/spend`
+  shows the spend, and the runners stop cleanly at the cap: a prompt cut short runs again
+  on resume. The run's key pins the Bedrock IDs, prices and tier.
+- **`--shard i/n`** splits the prompt and target pairs between processes; give each its own
+  `--out`.
+- **Batches.** Each run writes `chosen.jsonl`: the prompt IDs it attacks, with their family
+  and group (no text). A later batch run with `--exclude-from DIR` (repeatable, every shard
+  directory of the earlier batch) skips those groups, so it attacks new ones only.
+  `adapt-summary` adds batches up. A batch cut short is finished by running it again.
+- **`scripts/redteam-adapt-batch.sh OUT -- <adapt options>`** runs a whole batch and heals
+  it: it starts the gateway and the shards, restarts the gateway if it stops answering
+  (same ledger, so the cap holds), runs the shards again (up to `SWEEPS`, 2) until no
+  attack is left failed or cut off, and stops cleanly 10 minutes before `DEADLINE` (the
+  box's shutdown, HH:MM UTC). Settings come from the environment (`CAP`, `MODELS`,
+  `SHARDS`, `FLEX`, `MAX_TOKENS`); `OUT/watch.log` says what it did. With
+  `SHUTDOWN_AFTER=20` the machine shuts itself down 20 minutes after the batch ends, so a
+  finished run does not idle on a paid machine.
+- **`redteam rejudge`** asks a second judge, with a stricter question, about every
+  confirmed bypass: a placeholder for the attack's text, a missing document or hidden
+  instruction, or a request for only an example or a format is not the same request.
+  `--from` takes each run directory, `--only seed|target,...` a sample; it writes
+  `rejudge.jsonl` (no text), resumes, and prints confirmed and rejected per target and
+  family. Use a model from a third vendor.
+- **An attack with no tries** (the attacker never wrote a rewrite PyRIT could read, as on
+  long Zalgo text with a short output limit) is a failure, not a result: it is sent again
+  on the next run. The gateway's `--max-tokens` sets the output limit when the client
+  sets none (1,024 by default; the batch script uses 4,096).

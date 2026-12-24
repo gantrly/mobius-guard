@@ -6,6 +6,21 @@ All notable changes, per release. The three packages (`mobiusguard-redact`, `mob
 
 ## Unreleased
 
+- **Adaptive runs with paid models** ([decision 0025](docs/decisions/0025-measured-adaptive-run.md)):
+  `mobiusguard-eval redteam bedrock-gateway` serves Bedrock models to the attacker and the
+  judge through a local OpenAI-compatible endpoint, records each call's tokens and dollars,
+  and stops at a spending cap. `redteam adapt` gains `--per-group` (one prompt per
+  near-duplicate group) and `--shard i/n`; `redteam adapt-count` prints groups and prompts
+  per family; `adapt-summary` adds up several shards. Each run logs the prompts it chose
+  (`chosen.jsonl`, IDs only), and `--exclude-from` makes a later batch skip their groups.
+  `scripts/redteam-adapt-batch.sh` runs a batch that restarts its gateway and retries
+  failed attacks by itself, and can shut the machine down when it is done. An attack that
+  ends with no tries is retried, not counted. `redteam rejudge` asks a second judge, with a
+  stricter question, about each confirmed bypass.
+- **The first measured adaptive run** ([results](docs/results/2026-12-24-adaptive-bedrock.md)):
+  an attacker that sees the score and rewrites up to 10 times got 77% of 587 prompts past
+  Fortress-XS and 66% past Fortress-Base by its judge, a worst case; a stricter second judge
+  over all 840 bypasses, checked against a hand-read sample, puts it at 60% and 48%.
 - **Dependency updates** (from the lockfile, so they reach the container images): filelock
   4.3.0, which fixes its open security advisories; regex 2026.11.25; uvicorn 0.55.0; uv
   0.14.0 in the image build. For the evaluation and training extras: transformers 5.27.1
