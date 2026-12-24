@@ -1,6 +1,7 @@
 # 0026: Closing the loop on the adaptive bypasses
 
-- **Status:** proposed, 2026-12-24. The options marked *(choose)* are the maintainer's.
+- **Status:** accepted, 2026-12-24. Budget about $77 (about $17 of Bedrock, the rest boxes),
+  200 holdout prompts; each paid step shows a small run's measured figures before it runs.
 - **Builds on:** [0014](0014-red-team-runner.md) (reviewed patches, the gate, the sealed
   holdout, findings as a training source), [0016](0016-adaptive-attacks.md) and
   [0025](0025-measured-adaptive-run.md) (the adaptive run), [0006](0006-evaluation-rules.md)
