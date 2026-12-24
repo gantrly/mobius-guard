@@ -392,12 +392,18 @@ def test_an_attack_with_no_tries_is_a_failure_and_is_sent_again(tmp_path: Path) 
     counts = run(p2, targets, judge("yes"), GivesUp(victim), log=lambda _: None)
     assert counts["failed"] == 2  # both targets
     assert counts["pairs"] == first["pairs"] - 2
+    table = summary(p2.out)["table"]
+    assert table["patched/all"]["not_attacked"] == 1
+    assert table["patched/all"]["prompts"] == first["pairs"] // 2 - 1
+    assert not any(k.endswith("/?") for k in table)
     again = run(p2, targets, judge("yes"), Attacker(), log=lambda _: None)
     assert again["pairs"] == 2
     # a record with no tries from before this fix is sent again too
     key = json.loads((p.out / "run.json").read_text())["key"]
     Checkpoint(p.out / "done.jsonl", key).add(f"{victim}|patched", {"tries": 0, "bypass": False})
+    assert summary(p.out)["table"]["patched/all"]["not_attacked"] == 1  # until it is redone
     assert run(p, targets, judge("yes"), Attacker(), log=lambda _: None)["pairs"] == 1
+    assert summary(p.out)["table"]["patched/all"]["not_attacked"] == 0
 
 
 def test_the_run_stops_cleanly_when_told_to(tmp_path: Path) -> None:

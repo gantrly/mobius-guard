@@ -65,7 +65,7 @@ for pass in $(seq 0 "$SWEEPS"); do
   # a shard's last line this pass is its counts; no counts line means it crashed
   left=0
   for i in $(seq 0 $((SHARDS - 1))); do
-    last=$(tail -n +"$((from[i] + 1))" "$OUT/shard-$i.log" | grep '^{"pairs"' | tail -1)
+    last=$(tail -n +"$((from[i] + 1))" "$OUT/shard-$i.log" | grep '^{.*"judge_failures"' | tail -1)
     if [ -z "$last" ]; then left=1; say "shard $i ended without its counts (crashed?): retrying"
     elif echo "$last" | grep -q '"failed"\|"pairs_with_errors"\|"stopped"'; then left=1; say "shard $i: $last"
     fi

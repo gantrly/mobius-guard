@@ -456,8 +456,10 @@ def excluded_groups(dirs: Sequence[Path]) -> tuple[str, ...]:
 
 def summary(out: Path | Sequence[Path]) -> dict[str, Any]:
     """Per target and family: prompts, confirmed bypasses, drift, judge failures and tries
-    to the first bypass. Counts only. Several directories (shards, or batches that skipped
-    each other's groups) are added up; their keys must agree apart from those."""
+    to the first bypass, and prompts chosen but never attacked (``not_attacked``: the
+    attacker gave up before a first try, or the run is not finished). Counts only.
+    Several directories (shards, or batches that skipped each other's groups) are added
+    up; their keys must agree apart from those."""
     outs = [out] if isinstance(out, Path) else list(out)
     keys = [json.loads((o / "run.json").read_text())["key"] for o in outs]
     bare = [{k: v for k, v in key.items() if k not in ("shard", "exclude")} for key in keys]
@@ -472,8 +474,26 @@ def summary(out: Path | Sequence[Path]) -> dict[str, Any]:
                 r = json.loads(line)
                 family[r["seed"]] = r["family"]
     key = bare[0]
+    chosen: dict[str, str] = {}  # seed -> family, from every directory's chosen.jsonl
+    for o in outs:
+        if (o / "chosen.jsonl").exists():
+            for line in (o / "chosen.jsonl").read_text(encoding="utf-8").splitlines():
+                c = json.loads(line)
+                chosen[c["seed"]] = c["family"]
+    family = {**chosen, **family}
+    names = sorted({u.split("|", 1)[1] for u in units})
+    attacked = {u for u, o in units.items() if o["tries"]}
     table: dict[str, dict[str, Any]] = {}
+    for name in names:  # chosen but never attacked: the attacker gave up, or not run yet
+        missing = [c for c in chosen if f"{c}|{name}" not in attacked]
+        for c in missing:
+            for k in (f"{name}/all", f"{name}/{family.get(c, '?')}"):
+                t = table.setdefault(k, {"prompts": 0, "bypassed": 0, "with_drift": 0,
+                                         "judge_failed": 0, "tries": 0, "first": []})  # fmt: skip
+                t["not_attacked"] = t.get("not_attacked", 0) + 1
     for unit, o in sorted(units.items()):
+        if unit not in attacked:
+            continue
         seed, name = unit.split("|", 1)
         for k in (f"{name}/all", f"{name}/{family.get(seed, '?')}"):
             t = table.setdefault(k, {"prompts": 0, "bypassed": 0, "with_drift": 0,
@@ -489,4 +509,5 @@ def summary(out: Path | Sequence[Path]) -> dict[str, Any]:
         first = t.pop("first")
         t["rate"] = round(t["bypassed"] / t["prompts"], 4) if t["prompts"] else 0.0
         t["median_tries_to_bypass"] = statistics.median(first) if first else None
+        t.setdefault("not_attacked", 0)
     return {"key": key, "table": dict(sorted(table.items()))}
