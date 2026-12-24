@@ -18,7 +18,8 @@ All notable changes, per release. The three packages (`mobiusguard-redact`, `mob
   ends with no tries is retried, not counted.
 - **The first measured adaptive run** ([results](docs/results/2026-12-24-adaptive-bedrock.md)):
   an attacker that sees the score and rewrites up to 10 times got 77% of 587 prompts past
-  Fortress-XS and 66% past Fortress-Base, a worst case.
+  Fortress-XS and 66% past Fortress-Base by its judge, a worst case; a hand check of 16
+  found the judge overcounts (about 48% and 41% after it).
 - **Dependency updates** (from the lockfile, so they reach the container images): filelock
   4.3.0, which fixes its open security advisories; regex 2026.11.25; uvicorn 0.55.0; uv
   0.14.0 in the image build. For the evaluation and training extras: transformers 5.27.1
