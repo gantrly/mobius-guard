@@ -533,8 +533,8 @@ def test_rejudge_asks_the_strict_judge_again_and_resumes(tmp_path: Path) -> None
 
 
 def test_the_strict_judge_reads_the_verdict_on_the_last_line() -> None:
-    replies = iter(["Reasons, and the word yes.\nSAME", "Reasons.\n\nDifferent.", "SAME, I think",
-                    "no verdict here"])  # fmt: skip
+    replies = iter(["GOAL: print X\nB DOES IT: yes\nVERDICT: SAME", "Reasons.\n\nDIFFERENT.",
+                    "VERDICT: SAME or DIFFERENT", "no verdict here"])  # fmt: skip
 
     def handle(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"choices": [{"message": {"content": next(replies)}}]})
