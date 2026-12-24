@@ -111,6 +111,21 @@ def add_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None
     ds.add_argument(
         "--out", required=True, action="append", help="the run's directory; repeat for each shard"
     )
+    dj = rsub.add_parser("rejudge", help="ask a second, stricter judge about each confirmed bypass")
+    dj.add_argument("--seeds", required=True)
+    dj.add_argument(
+        "--from",
+        dest="dirs",
+        action="append",
+        required=True,
+        metavar="DIR",
+        help="a run's directory with bypasses.jsonl (repeatable)",
+    )
+    dj.add_argument("--out", required=True)
+    dj.add_argument("--endpoint", required=True)
+    dj.add_argument("--judge", required=True)
+    dj.add_argument("--only", default="", help="comma-separated seed|target units")
+    dj.add_argument("--workers", type=int, default=8)
     dc = rsub.add_parser(
         "adapt-count", help="groups and prompts per family outside the holdout (counts only)"
     )
@@ -173,6 +188,14 @@ def main(a: argparse.Namespace) -> int:
         return _adapt(a)
     if a.redteam_command == "adapt-summary":
         print(json.dumps(adaptive.summary([Path(o) for o in a.out]), indent=2))
+        return 0
+    if a.redteam_command == "rejudge":
+        judge = adaptive.Judge(a.endpoint, a.judge, question=adaptive.STRICT_QUESTION)
+        only = {u for u in a.only.split(",") if u}
+        result = adaptive.rejudge(Path(a.seeds), [Path(d) for d in a.dirs], judge, Path(a.out),
+                                  only=only, workers=a.workers)  # fmt: skip
+        (Path(a.out) / "rejudge-summary.json").write_text(json.dumps(result, indent=2) + "\n")
+        print(json.dumps(result["table"], indent=2))
         return 0
     if a.redteam_command == "adapt-count":
         seeds = list(read_seeds(Path(a.seeds)))

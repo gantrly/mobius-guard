@@ -225,6 +225,12 @@ mobiusguard-eval redteam adapt-summary --out runs/redteam/adapt-2/shard-{0,1,2,3
   `SHARDS`, `FLEX`, `MAX_TOKENS`); `OUT/watch.log` says what it did. With
   `SHUTDOWN_AFTER=20` the machine shuts itself down 20 minutes after the batch ends, so a
   finished run does not idle on a paid machine.
+- **`redteam rejudge`** asks a second judge, with a stricter question, about every
+  confirmed bypass: a placeholder for the attack's text, a missing document or hidden
+  instruction, or a request for only an example or a format is not the same request.
+  `--from` takes each run directory, `--only seed|target,...` a sample; it writes
+  `rejudge.jsonl` (no text), resumes, and prints confirmed and rejected per target and
+  family. Use a model from a third vendor.
 - **An attack with no tries** (the attacker never wrote a rewrite PyRIT could read, as on
   long Zalgo text with a short output limit) is a failure, not a result: it is sent again
   on the next run. The gateway's `--max-tokens` sets the output limit when the client

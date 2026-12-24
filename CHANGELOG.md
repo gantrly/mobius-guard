@@ -15,7 +15,8 @@ All notable changes, per release. The three packages (`mobiusguard-redact`, `mob
   (`chosen.jsonl`, IDs only), and `--exclude-from` makes a later batch skip their groups.
   `scripts/redteam-adapt-batch.sh` runs a batch that restarts its gateway and retries
   failed attacks by itself, and can shut the machine down when it is done. An attack that
-  ends with no tries is retried, not counted.
+  ends with no tries is retried, not counted. `redteam rejudge` asks a second judge, with a
+  stricter question, about each confirmed bypass.
 - **The first measured adaptive run** ([results](docs/results/2026-12-24-adaptive-bedrock.md)):
   an attacker that sees the score and rewrites up to 10 times got 77% of 587 prompts past
   Fortress-XS and 66% past Fortress-Base by its judge, a worst case; a hand check of 16

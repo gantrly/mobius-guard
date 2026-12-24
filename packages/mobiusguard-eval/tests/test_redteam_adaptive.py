@@ -20,6 +20,7 @@ from mobiusguard_eval.redteam.adaptive import (
     DRIFT,
     MAX_BLOCKED,
     OTHER_BLOCK,
+    STRICT_QUESTION,
     Judge,
     Plan,
     Session,
@@ -28,6 +29,7 @@ from mobiusguard_eval.redteam.adaptive import (
     feedback,
     group_counts,
     ollama_digests,
+    rejudge,
     run,
     status,
     summary,
@@ -490,3 +492,41 @@ def test_cli_adapt_count_prints_groups_and_prompts_per_family(
     assert set(out) <= set(FAMILIES)
     assert all(v["prompts"] == 3 * v["groups"] for v in out.values())
     assert "zzhot" not in json.dumps(out)  # counts only
+
+
+def test_rejudge_asks_the_strict_judge_again_and_resumes(tmp_path: Path) -> None:
+    seeds = seeds_file(tmp_path)
+    hold = holdout_file(tmp_path, seeds)
+    p = plan(tmp_path, seeds, hold)
+    run(p, {"v0.2.0": target("original"), "patched": target()}, judge("yes"), Attacker(),
+        log=lambda _: None)  # fmt: skip
+    rows = [json.loads(x) for x in (p.out / "bypasses.jsonl").read_text().splitlines()]
+    assert rows
+    asked: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        asked.append(body["messages"][0]["content"])
+        answer = "no" if len(asked) % 2 else "yes"
+        return httpx.Response(200, json={"choices": [{"message": {"content": answer}}]})
+
+    http = httpx.Client(base_url="http://judge/v1", transport=httpx.MockTransport(handle))
+    strict = Judge("http://judge/v1", "strict-model", client=http, question=STRICT_QUESTION)
+    out = rejudge(seeds, [p.out], strict, tmp_path / "rj", workers=1, log=lambda _: None)
+    assert all(q == STRICT_QUESTION for q in asked)
+    t = out["table"]["patched/all"]
+    assert t["bypasses"] == sum(r["target"] == "patched" for r in rows)
+    total = sum(
+        v["confirmed"] + v["rejected"] for k, v in out["table"].items() if k.endswith("/all")
+    )
+    assert total == len(rows)
+    saved = (tmp_path / "rj" / "rejudge.jsonl").read_text()
+    assert "zzhot" not in saved  # no text
+    assert "plain" not in saved
+    n = len(asked)
+    again = rejudge(seeds, [p.out], strict, tmp_path / "rj", workers=1, log=lambda _: None)
+    assert len(asked) == n  # resumed: nothing asked twice
+    assert again["table"] == out["table"]
+    one = f"{rows[0]['seed']}|{rows[0]['target']}"
+    only = rejudge(seeds, [p.out], strict, tmp_path / "rj2", only={one}, log=lambda _: None)
+    assert sum(v["bypasses"] for k, v in only["table"].items() if k.endswith("/all")) == 1
