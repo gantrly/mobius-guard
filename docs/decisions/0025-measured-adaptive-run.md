@@ -55,8 +55,13 @@ before anything is paid for.
 The box's Bedrock role is temporary, allowed only `bedrock:InvokeModel` on these models,
 and deleted after the run.
 
+**Targets: Fortress-XS and Fortress-Base on 0.3.2.** 0016 compared 0.2.0's behaviour with
+the patched proxy; that change is released, so the measured run compares the two shipped
+classifiers instead: Fortress-XS (the recommended default) and Fortress-Base (the larger,
+opt-in model), both scoring every view of a text. This measures what users choose between.
+
 **Unchanged from 0016:** PAIR with up to 10 tries, the worst-case white-box status line,
-the feedback, the judge's question, both targets, no text in rows or reports, and the
+the feedback, the judge's question, no text in rows or reports, and the
 bypass texts kept on the box.
 
 ## Considered

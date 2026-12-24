@@ -192,7 +192,7 @@ mobiusguard-eval redteam bedrock-gateway --cap 18 --ledger runs/redteam/adapt-2/
 for i in 0 1 2 3; do
     mobiusguard-eval redteam adapt --seeds runs/redteam/seeds/seeds.jsonl \
         --holdout runs/redteam/holdout/holdout.json --out runs/redteam/adapt-2/shard-$i \
-        --target v0.2.0=original.toml --target patched=mobiusguard.toml \
+        --target fortress-xs=xs.toml --target fortress-base=base.toml \
         --endpoint http://127.0.0.1:8799/v1 --attacker attacker --judge judge \
         --per-group --per-family 0 --shard $i/4 &
 done
