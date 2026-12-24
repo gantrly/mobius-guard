@@ -51,7 +51,7 @@ Plan for the red-team loop: [decision 0014](decisions/0014-red-team-runner.md) (
 | CLI `mobiusguard-eval redteam`, user guide, tests | **done** 2026-11-09: [docs/red-team.md](red-team.md) |
 | Adaptive attacks: PyRIT PAIR with an attacker and a judge model ([decision 0016](decisions/0016-adaptive-attacks.md)) | **done** 2026-11-10 (`redteam adapt`); the measured run below |
 | First measured adaptive run, paid models ([decision 0025](decisions/0025-measured-adaptive-run.md): Bedrock through a local gateway with a spending cap, one prompt per near-duplicate group, Fortress-XS and Fortress-Base on 0.3.2) | **done** 2026-12-24 ([results](results/2026-12-24-adaptive-bedrock.md)): 587 prompts, white box; bypassed 77% (Fortress-XS) and 66% (Fortress-Base) within 10 rewrites by the judge, about 60% and 48% by a second, stricter judge over all 840 (the run's judge overcounts; a hand check of 16 agrees), $12.77. Next: the black-box number |
-| Close the loop on the adaptive bypasses: training data, measured on the sealed holdout before and after | next; a decision note first |
+| Close the loop on the adaptive bypasses: training data, measured on the sealed holdout before and after | decision **proposed** 2026-12-24 ([0026](decisions/0026-closing-the-adaptive-loop.md)); the maintainer chooses its options |
 
 - Train a small permissive classifier (DeBERTa-v3-xsmall / mmBERT-small class) on the GPU
   box; INT8 ONNX; model card with held-out numbers.
