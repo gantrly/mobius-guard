@@ -14,7 +14,11 @@ All notable changes, per release. The three packages (`mobiusguard-redact`, `mob
   per family; `adapt-summary` adds up several shards. Each run logs the prompts it chose
   (`chosen.jsonl`, IDs only), and `--exclude-from` makes a later batch skip their groups.
   `scripts/redteam-adapt-batch.sh` runs a batch that restarts its gateway and retries
-  failed attacks by itself. An attack that ends with no tries is retried, not counted.
+  failed attacks by itself, and can shut the machine down when it is done. An attack that
+  ends with no tries is retried, not counted.
+- **The first measured adaptive run** ([results](docs/results/2026-12-24-adaptive-bedrock.md)):
+  an attacker that sees the score and rewrites up to 10 times got 77% of 587 prompts past
+  Fortress-XS and 66% past Fortress-Base, a worst case.
 - **Dependency updates** (from the lockfile, so they reach the container images): filelock
   4.3.0, which fixes its open security advisories; regex 2026.11.25; uvicorn 0.55.0; uv
   0.14.0 in the image build. For the evaluation and training extras: transformers 5.27.1

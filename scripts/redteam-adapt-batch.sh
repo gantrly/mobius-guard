@@ -10,7 +10,9 @@
 # Usage: scripts/redteam-adapt-batch.sh OUT -- <redteam adapt options, without --out/--shard/--endpoint>
 # Settings (environment): CAP (dollars, required), MODELS (required: "attacker=ID:IN:OUT judge=ID:IN:OUT"),
 #   SHARDS (8), FLEX (1), MAX_TOKENS (4096), PORT (8799), SWEEPS (2), DEADLINE (HH:MM UTC, optional),
-#   REGION (ap-south-1), MG ("uv run --no-sync mobiusguard-eval").
+#   REGION (ap-south-1), MG ("uv run --no-sync mobiusguard-eval"),
+#   SHUTDOWN_AFTER (minutes; when set, the box shuts itself down that long after the batch ends,
+#   so a finished run never idles on a billing box; cancel with `sudo shutdown -c`).
 # Writes OUT/watch.log (what it did), OUT/finished ("complete", "incomplete", "over cap" or "paused").
 set -uo pipefail
 OUT=${1:?usage: $0 OUT -- <adapt options>}; shift; [ "${1:-}" = "--" ] && shift
@@ -58,7 +60,8 @@ for pass in $(seq 0 "$SWEEPS"); do
     sleep 30
     if ! gateway_ok; then say "gateway not answering: restarting"; start_gateway; fi
     if [ "$stop_at" -gt 0 ] && [ "$(date -u +%s)" -ge "$stop_at" ]; then
-      say "deadline: stopping the shards (run again to resume)"; cleanup; echo paused > "$OUT/finished"; exit 0
+      say "deadline: stopping the shards (run again to resume)"; cleanup; echo paused > "$OUT/finished"
+      [ -n "${SHUTDOWN_AFTER:-}" ] && sudo shutdown -h "+$SHUTDOWN_AFTER"; exit 0
     fi
   done
   if over_cap; then status="over cap"; say "spending cap reached"; break; fi
@@ -75,3 +78,6 @@ for pass in $(seq 0 "$SWEEPS"); do
 done
 cleanup
 say "batch $status"; echo "$status" > "$OUT/finished"
+if [ -n "${SHUTDOWN_AFTER:-}" ]; then
+  sudo shutdown -h "+$SHUTDOWN_AFTER" && say "box shuts down in $SHUTDOWN_AFTER min (sudo shutdown -c cancels)"
+fi

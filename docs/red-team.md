@@ -171,7 +171,8 @@ mobiusguard-eval redteam adapt-summary --out runs/redteam/adapt-1
   matches its seeds.
 - **The attacker and the judge** are any models behind an OpenAI-compatible endpoint:
   local ones through Ollama during development, paid ones only for a measured run after
-  its cost is approved. Their Ollama digests go into the run's key.
+  its cost is approved. Their Ollama digests, or Bedrock IDs, prices and tier, go into the run's
+  key.
 - **Output:** `tries.jsonl` (one row per try, no text), `done.jsonl` (finished prompt and
   target pairs; a run resumes) and `bypasses.jsonl`, the text of each confirmed bypass for
   the person who writes a rule from it. Keep it on the machine that ran the attack.
@@ -221,7 +222,9 @@ mobiusguard-eval redteam adapt-summary --out runs/redteam/adapt-2/shard-{0,1,2,3
   (same ledger, so the cap holds), runs the shards again (up to `SWEEPS`, 2) until no
   attack is left failed or cut off, and stops cleanly 10 minutes before `DEADLINE` (the
   box's shutdown, HH:MM UTC). Settings come from the environment (`CAP`, `MODELS`,
-  `SHARDS`, `FLEX`, `MAX_TOKENS`); `OUT/watch.log` says what it did.
+  `SHARDS`, `FLEX`, `MAX_TOKENS`); `OUT/watch.log` says what it did. With
+  `SHUTDOWN_AFTER=20` the machine shuts itself down 20 minutes after the batch ends, so a
+  finished run does not idle on a paid machine.
 - **An attack with no tries** (the attacker never wrote a rewrite PyRIT could read, as on
   long Zalgo text with a short output limit) is a failure, not a result: it is sent again
   on the next run. The gateway's `--max-tokens` sets the output limit when the client
