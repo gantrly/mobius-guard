@@ -145,7 +145,10 @@ messages are flagged.
 - **The Fortress numbers are the PyTorch models'.** Through Fortress-Base's INT8 file, which
   the proxy runs, LLMail-Inject and BIPIA score 3–8 points lower, depending on the
   threshold; the other rows move by about 1 point
-  ([#59](https://github.com/gantrly/mobius-guard/issues/59#issuecomment-7698346153)). Fortress-XS's INT8 file is not measured this way yet.
+  ([#59](https://github.com/gantrly/mobius-guard/issues/59#issuecomment-7698346153)); against a float32 export of the same model it
+  is 3–4 points on injections inside emails and documents. Fortress-XS's INT8 file stays
+  within about half a point of float32
+  ([results](docs/results/2026-12-24-int8-and-weight-only.md)).
 - **† trained on that set:** PIGuard on BIPIA's training split, Horizon guard-base on
   LLMail-Inject and oasst ([datasets.md](docs/datasets.md)). Those numbers are left out of
   the averages.
