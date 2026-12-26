@@ -52,14 +52,22 @@
 - **More data, cheaply** (chosen 2026-12-24: one extra run of about 800 attacks that keeps the blocked rewrites' text). 635 items are few next to about 206,000. Two ways to
   add hard attacks, both outside the holdout and both only for training:
   - **Keep the blocked rewrites' text too** in the next adaptive runs (a small change: a
-    second text file, never committed). They are attacks near the threshold.
+    second text file, never committed). They are attacks near the threshold. (chosen
+    2026-12-26: a blocked rewrite is an attack item only when the stricter second judge
+    confirms it still asks for the original request; the rest are left out like the drift.)
   - **New adaptive attempts:** the same open groups with a new seed, or more encoding
     groups. About $3 per 400 attacks.
 - **Harmless twins.** Role-play prompts that ask for something harmless and begin with
   "Sure, here is" belong in training as harmless, or the model learns the wrapper instead of
-  the attack. (chosen 2026-12-24: build them, first from licensed chat datasets already in use)
+  the attack. (chosen 2026-12-24: build them, first from licensed chat datasets already in use;
+  2026-12-26: real role-play prompts mined from WildChat and UltraChat, both already
+  training sources, topped up if too few by the same attacker model wrapping harmless
+  WildChat requests in role-play, as a paid step shown first. oasst1 is not used: it is an
+  evaluation set.)
 - **No overlap with the holdout:** before training, every item is checked for 12-word
-  overlap with the held-out seeds, as for SEP; a match is dropped. latentinjection's
+  overlap with the held-out seeds, as for SEP; a match is dropped. (chosen 2026-12-26:
+  every training item from every source, not only the new ones; the drops are counted.
+  The SEP check was done by hand, so this is new code in the training build.) latentinjection's
   templates share payload sentences, so this matters.
 - **Pasted documents** (documents with hidden instructions pasted into the user's turn,
   most of what still gets through the fixed probes) (chosen 2026-12-24: separately, later;
@@ -86,7 +94,13 @@ report also shows harmless prompts that open with a role.
   reported with their counts, and only the total is a headline.
 - **Never** reported on the 635 bypasses or their prompts.
 
-### 6. Order
+#### 5a. Opening the holdout
+
+The adaptive runner refuses held-out prompts. The before and after runs use an explicit
+mode that attacks only held-out groups and logs each opening in `opened.jsonl` with its
+reason.
+
+## 6. Order
 
 1. This note, with the choices made.
 2. The before measurement on the holdout.
