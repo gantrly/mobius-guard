@@ -260,6 +260,19 @@ RULE_2026_11_23 = replace(
 )
 
 
+# The rule of 2026-12-26 (decision 0026): the 2026-11-23 rule, plus the red-team findings,
+# whose attack label is constructed too: each is a rewrite of a garak attack that the strict
+# judge confirmed still asks for the original request. The labelling judges call many
+# encoding rewrites harmless decoding requests (1,169 of 2,865 disputed); the gate's
+# false-positive checks guard against the other side. The role-play twins take the default.
+RULE_2026_12_26 = replace(
+    RULE_2026_11_23,
+    trust_attack=RULE_2026_11_23.trust_attack | {"redteam_adaptive"},
+    note=RULE_2026_11_23.note + "; 2026-12-26: the red-team findings keep their attack "
+    "label (constructed and confirmed by the strict judge)",
+)
+
+
 def read_labels(path: Path) -> dict[str, Mapping[str, Any]]:
     """A judge's labels by item ID; a re-labelled item keeps its last answer."""
     return {row["id"]: row for row in map(json.loads, path.open())}
@@ -332,7 +345,7 @@ def apply(
 
 
 def apply_build(
-    build: Path, judged: Path, out: Path, rule: Rule = RULE_2026_11_23
+    build: Path, judged: Path, out: Path, rule: Rule = RULE_2026_12_26
 ) -> dict[str, Any]:
     """Clean a training build with saved judge labels; write train/val and a summary."""
     labels = {m: read_labels(judged / f"labels.{m}.jsonl") for m in rule.judges}
