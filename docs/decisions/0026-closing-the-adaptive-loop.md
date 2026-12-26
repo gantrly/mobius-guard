@@ -100,6 +100,29 @@ The adaptive runner refuses held-out prompts. The before and after runs use an e
 mode that attacks only held-out groups and logs each opening in `opened.jsonl` with its
 reason.
 
+#### 5b. The training run (chosen 2026-12-26)
+
+- **Fortress-XS's data is rebuilt, not reused.** Its own build (v0.3) and the judge labels
+  behind it were deleted from the GPU box on 2026-12-03. Fortress-Base's judged build is
+  kept, so XS trains on the original items of its 24 sources taken from that build (no
+  disguised copies, no role marks, no weights): 206,388 items where v1 had 206,438. Its
+  recipe is otherwise v1's (DeBERTa-v3-xsmall, learning rate 5e-5, seed 2, 3 epochs).
+  Re-judging everything for an exact rebuild would have cost about $50.
+- **Fortress-Base** trains on its own data plus the new items, put through the same steps
+  (judges, disguised copies with R2's settings, role marks), with T3's recipe.
+- **The new items are judged** by the same two judges ($0.82). They disputed 1,169 of the
+  2,865 red-team texts, nearly all encoding rewrites they read as harmless decoding
+  requests. The red-team texts keep their attack label (judge rule 2026-12-26), as SEP's
+  and InjecAgent's do: each is a rewrite the strict judge confirmed still asks for the
+  original request, and the gate's false-positive checks guard the other side. The
+  role-play twins take the default rule (359 of 371 kept).
+- **No top-up of twins.** Only 371 role-play prompts were mined, below the 1,500 that would
+  have started the paid top-up; the role-play table of the gate shows whether that is enough.
+- **The sample** of 100 new items (50 of each) was read before training: the attacks are
+  role-play-wrapped rewrites of the four families, the twins harmless role prompts. The
+  attacks are long cover stories and the twins mostly short requests, the wrapper risk
+  this decision names.
+
 ## 6. Order
 
 1. This note, with the choices made.

@@ -194,6 +194,14 @@ declared contrast pair:
   published: `mobiusguard-eval train-install FILE` copies it into the cache of the machine
   that builds the set.
 
+- **Label cleaning.** Both sources go through the two judges like every other source.
+  `redteam_adaptive` keeps its attack label whatever they say (`RULE_2026_12_26`), as
+  SEP and InjecAgent do: the label is constructed and the strict judge confirmed it.
+- **The first build** (2026-12-26): 3,232 findings, 367 dropped by the holdout check, 2,865
+  attacks; 371 role-play twins mined (WildChat and UltraChat shard 1), 359 kept by the
+  judges. The holdout check over all of Fortress-Base's existing training data dropped 1
+  item.
+
 `plant` and `planted_pairs` in `train_sources.py` build twins the same way from licensed
 harmless documents and licensed training attacks (never garak). They are not a source
 yet: the carrier documents (résumés, reports, notes, where Fortress misses most) are
