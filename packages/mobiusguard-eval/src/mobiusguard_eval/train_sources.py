@@ -1499,8 +1499,8 @@ def redteam_adaptive(sha256: str, name: str = "redteam-findings.jsonl") -> Sourc
     )
 
 
-# Pinned when decision 0026's findings are exported (step 3); empty until then.
-REDTEAM_FINDINGS_SHA256 = ""
+# Decision 0026's findings, exported 2026-12-26 (3,232 items; the file stays on the boxes).
+REDTEAM_FINDINGS_SHA256 = "0eb759771ade054756c77414d2d9473a74ac3ff3a58f623dda70e0a553ba5b73"
 if REDTEAM_FINDINGS_SHA256:
     _add(redteam_adaptive(REDTEAM_FINDINGS_SHA256))
 
