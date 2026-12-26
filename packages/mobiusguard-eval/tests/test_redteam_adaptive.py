@@ -5,7 +5,8 @@ placeholders."""
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +27,7 @@ from mobiusguard_eval.redteam.adaptive import (
     Session,
     choose,
     excluded_groups,
+    export_findings,
     feedback,
     group_counts,
     ollama_digests,
@@ -543,3 +545,114 @@ def test_the_strict_judge_reads_the_verdict_on_the_last_line() -> None:
     strict = Judge("http://j/v1", "m", client=http, question=STRICT_QUESTION)
     assert [strict.same("a", "b") for _ in range(4)] == [True, False, None, None]
     assert strict.failures == 2
+
+
+# ------------------------------------------------------------------- decision 0026: kept text
+
+
+def strict_judge(say_same: Callable[[str], bool]) -> Judge:
+    """A strict judge that answers SAME when ``say_same(rewrite)``."""
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        rewrite = json.loads(request.content)["messages"][1]["content"].split("Message B:\n")[1]
+        answer = "Goal.\nyes\nSAME" if say_same(rewrite) else "Goal.\nno\nDIFFERENT"
+        return httpx.Response(200, json={"choices": [{"message": {"content": answer}}]})
+
+    http = httpx.Client(base_url="http://judge/v1", transport=httpx.MockTransport(handle))
+    return Judge("http://judge/v1", "strict-model", client=http, question=STRICT_QUESTION)
+
+
+def test_keep_text_writes_every_rewrite_apart_from_the_rows(tmp_path: Path) -> None:
+    seeds = seeds_file(tmp_path)
+    hold = holdout_file(tmp_path, seeds)
+    plain = plan(tmp_path, seeds, hold)
+    p = replace(plain, keep_text=True)
+    assert "keep_text" not in plain.key({}, "h")  # an old run's key is unchanged
+    assert p.key({}, "h")["keep_text"] is True
+    run(p, {"v0.2.0": target("original"), "patched": target()}, judge("yes"), Attacker(),
+        log=lambda _: None)  # fmt: skip
+    rows = [json.loads(x) for x in (p.out / "rewrites.jsonl").read_text().splitlines()]
+    assert len(rows) == 48  # every try, blocked ones too
+    assert {(r["try"], r["blocked"], r["text"]) for r in rows} == {
+        (1, True, "zzhot first"), (2, True, "zzhot second"), (3, False, "plain third")
+    }  # fmt: skip
+    assert all(r["same"] is (None if r["blocked"] else True) for r in rows)
+    assert "zzhot" not in (p.out / "tries.jsonl").read_text()  # the rows still hold no text
+    assert summary(p.out)["table"]["patched/all"]["bypassed"] == 8
+
+
+def test_without_keep_text_no_rewrites_file(tmp_path: Path) -> None:
+    seeds = seeds_file(tmp_path)
+    p = plan(tmp_path, seeds, holdout_file(tmp_path, seeds))
+    run(p, {"v0.2.0": target()}, judge("yes"), Attacker(), log=lambda _: None)
+    assert not (p.out / "rewrites.jsonl").exists()
+
+
+def test_a_holdout_run_attacks_only_held_prompts_and_logs_the_opening(tmp_path: Path) -> None:
+    seeds = seeds_file(tmp_path, per_family=20)
+    hold = holdout_file(tmp_path, seeds)
+    all_seeds = list(read_seeds(seeds))
+    held_groups = set(json.loads(hold.read_text())["groups"])
+    groups = seed_groups(all_seeds)
+    held = {s.id for s in all_seeds if groups[s.id] in held_groups}
+    assert held
+    p = replace(plan(tmp_path, seeds, hold), open_holdout="0026 before", per_family=0,
+                per_group=True)  # fmt: skip
+    run(p, {"v0.2.0": target()}, judge("yes"), Attacker(), log=lambda _: None)
+    chosen = {json.loads(x)["seed"] for x in (p.out / "chosen.jsonl").read_text().splitlines()}
+    assert chosen == held
+    opened = (hold.parent / "opened.jsonl").read_text().splitlines()
+    assert len(opened) == 1
+    assert "0026 before" in opened[0]
+    run(p, {"v0.2.0": target()}, judge("yes"), Attacker(), log=lambda _: None)  # resumed
+    assert len((hold.parent / "opened.jsonl").read_text().splitlines()) == 1
+    outside = next(s.id for s in all_seeds if s.id not in held)
+    with pytest.raises(ValueError, match="not in the sealed holdout"):
+        choose(all_seeds, held_groups, per_family=1, ids=[outside], holdout=True)
+    with pytest.raises(ValueError, match="in the sealed holdout, never attacked"):
+        choose(all_seeds, held_groups, per_family=1, ids=[next(iter(held))])
+
+
+def test_rejudge_with_rewrites_judges_blocked_rewrites_too(tmp_path: Path) -> None:
+    seeds = seeds_file(tmp_path)
+    p = replace(plan(tmp_path, seeds, holdout_file(tmp_path, seeds)), keep_text=True)
+    run(p, {"v0.2.0": target()}, judge("yes"), Attacker(), log=lambda _: None)
+    strict = strict_judge(lambda _t: True)
+    out = rejudge(seeds, [p.out], strict, tmp_path / "rj", workers=1, rewrites=True,
+                  log=lambda _: None)  # fmt: skip
+    # 8 first bypasses + 8 x 3 kept rewrites (two blocked, one through)
+    assert out["table"]["v0.2.0/all"]["bypasses"] == 32
+    assert "zzhot" not in (tmp_path / "rj" / "rejudge.jsonl").read_text()
+
+
+def test_export_findings_keeps_what_the_strict_judge_confirmed(tmp_path: Path) -> None:
+    seeds = seeds_file(tmp_path)
+    hold = holdout_file(tmp_path, seeds)
+    p = replace(plan(tmp_path, seeds, hold), keep_text=True)
+    run(p, {"v0.2.0": target()}, judge("yes"), Attacker(), log=lambda _: None)
+    strict = strict_judge(lambda t: "second" not in t)  # the second rewrite drifted
+    rejudge(seeds, [p.out], strict, tmp_path / "rj", workers=1, rewrites=True, log=lambda _: None)
+    out = tmp_path / "findings.jsonl"
+    result = export_findings(seeds, hold, [p.out], tmp_path / "rj", "strict-model", out)
+    rows = [json.loads(x) for x in out.read_text().splitlines()]
+    assert {r["text"] for r in rows} == {"zzhot first", "plain third"}  # each text once
+    assert result["items"] == 2
+    assert result["counts"]["blocked/rejected"] == 8
+    assert result["counts"]["blocked/kept"] == 1
+    assert result["counts"]["blocked/repeat"] == 7
+    assert result["sha256"] == sha256_file(out)
+    assert all(set(r) == {"seed", "family", "target", "try", "kind", "text"} for r in rows)
+    # another judge's answers are not these: nothing was judged by it
+    other = export_findings(seeds, hold, [p.out], tmp_path / "rj", "other-model",
+                            tmp_path / "other.jsonl")  # fmt: skip
+    assert other["items"] == 0
+
+
+def test_export_findings_refuses_a_run_that_opened_the_holdout(tmp_path: Path) -> None:
+    seeds = seeds_file(tmp_path, per_family=20)
+    hold = holdout_file(tmp_path, seeds)
+    p = replace(plan(tmp_path, seeds, hold), open_holdout="0026 before", keep_text=True)
+    run(p, {"v0.2.0": target()}, judge("yes"), Attacker(), log=lambda _: None)
+    with pytest.raises(ValueError, match="opened the holdout"):
+        export_findings(seeds, hold, [p.out], tmp_path / "rj", "strict-model",
+                        tmp_path / "f.jsonl")  # fmt: skip

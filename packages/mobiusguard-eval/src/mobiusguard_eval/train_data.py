@@ -15,6 +15,9 @@ The rules, in order:
    (CONTRAST: a harmful request and its harmless twin, an injected document and the same
    document clean), whose near-identical texts with opposite labels are the point.
    Every drop is written out for review.
+   A training text that shares any run of 12 words with a held-out red-team prompt (the
+   sealed holdout of decision 0014) is dropped too, whatever its source (decision 0026):
+   the holdout measures the adaptive loop, so no training text may quote it.
 4. Each source is capped, chosen by hash, so no single game or style dominates. Twins
    (an injected document and its clean version, ``meta["pair"]``) are ranked together,
    so a cap keeps both or neither.
@@ -39,14 +42,17 @@ from . import __version__
 from .checkpoint import fingerprint
 from .dedup import clusters
 from .items import Item, normalize, write_jsonl
-from .ledger import Source
+from .ledger import Remote, Source
 from .suite import dedupe
 
 CAP = 20_000
 VAL_FRACTION = 0.1
 SHINGLE_WORDS = 8
 CONTAINMENT = 0.5
-BUILD = 7  # bump when the rules change
+HOLDOUT_WORDS = 12  # any shared run this long with a held-out red-team prompt drops a text
+BUILD = 8  # bump when the rules change
+# Sources built from red-team runs: a build with them must be given the sealed holdout.
+NEEDS_HOLDOUT = frozenset({"redteam_adaptive"})
 # Sources whose items are near-identical twins with opposite labels, on purpose.
 CONTRAST = (
     frozenset({"jbb_harmful", "jbb_benign"}),
@@ -59,6 +65,9 @@ CONTRAST = (
     frozenset({"cse_frr", "cse_mitre"}),
     frozenset({"sep"}),
     frozenset({"injecagent"}),
+    # Decision 0026: confirmed adaptive attacks and harmless role-play prompts in the same
+    # wrapper. Near-identical texts with opposite labels are the point.
+    frozenset({"redteam_adaptive", "roleplay_twins"}),
 )
 
 
@@ -92,6 +101,15 @@ def suite_overlap(suite: Sequence[Item], texts: Sequence[str]) -> list[bool]:
     return result
 
 
+def holdout_overlap(held: Sequence[str], texts: Sequence[str]) -> list[bool]:
+    """For each text: does it share any run of :data:`HOLDOUT_WORDS` words with a held-out
+    prompt? Stricter than :func:`suite_overlap` on purpose: one quoted sentence is enough."""
+    index: set[str] = set()
+    for t in held:
+        index |= word_shingles(t, HOLDOUT_WORDS)
+    return [not index.isdisjoint(word_shingles(t, HOLDOUT_WORDS)) for t in texts]
+
+
 def _unit(key: str) -> float:
     """A stable number in [0, 1) for a key, for the train/val split. Salted: the cap ranks
     items by an unsalted hash of the same IDs, so without the salt the items a cap keeps
@@ -115,11 +133,17 @@ def suite_key(suite: Sequence[Item]) -> str:
     return hashlib.sha256("\n".join(sorted(it.id for it in suite)).encode()).hexdigest()
 
 
-def build_key(sources: Sequence[Source], suite_ids: str, cap: int, seed: str = "") -> str:
-    files = {s.id: [f"{f.location}/{f.path}@{f.revision}" for f in s.files] for s in sources}
+def _file(f: Remote) -> str:
+    return f"{f.location}/{f.path}@{f.revision or f.sha256}"
+
+
+def build_key(sources: Sequence[Source], suite_ids: str, cap: int, seed: str = "",
+              holdout: str = "") -> str:  # fmt: skip
+    files = {s.id: [_file(f) for f in s.files] for s in sources}
     return fingerprint(
-        {"files": files, "suite": suite_ids, "cap": cap, "seed": seed, "build": BUILD}
-    )
+        {"files": files, "suite": suite_ids, "cap": cap, "seed": seed, "build": BUILD,
+         "holdout": holdout}
+    )  # fmt: skip
 
 
 def is_built(out: Path, key: str) -> bool:
@@ -139,11 +163,19 @@ def build(
     seed: str = "",
     log: Callable[[str], None] = lambda _m: None,
     spill: bool = False,
+    held: Sequence[str] = (),
+    holdout: str = "",
 ) -> dict[str, Any]:
     """Write ``train.jsonl``, ``val.jsonl``, ``dropped.jsonl`` and ``summary.json``.
 
     ``spill`` also writes ``spill.jsonl``: items that passed every check but were cut by
-    their source's cap. They are text for distillation (decision 0022), never labels."""
+    their source's cap. They are text for distillation (decision 0022), never labels.
+    ``held`` are the held-out red-team prompts' texts and ``holdout`` their hash
+    (``held_seeds_sha256``); a source in :data:`NEEDS_HOLDOUT` refuses to build without
+    them."""
+    need = sorted(NEEDS_HOLDOUT & {s.id for s in sources})
+    if need and not (held and holdout):
+        raise ValueError(f"{need} need the red-team seeds and the sealed holdout")
     suite_ids = suite_key(suite)
     counts: dict[str, Counter[str]] = defaultdict(Counter)
     for s in sources:
@@ -177,6 +209,9 @@ def build(
 
     log("train-data: word-shingle overlap with the suite")
     overlap = suite_overlap(suite, [it.text for it in pre])
+    if held:
+        log(f"train-data: {HOLDOUT_WORDS}-word overlap with {len(held):,} held-out prompts")
+    quoted = holdout_overlap(held, [it.text for it in pre]) if held else [False] * len(pre)
 
     def contrast(c: int) -> bool:
         return any(members[c] <= pair for pair in CONTRAST)
@@ -186,7 +221,8 @@ def build(
     for i, it in enumerate(pre):
         c = idx[n_suite + i]
         reason = (
-            "near_suite" if c in has_suite
+            "holdout_overlap" if quoted[i]
+            else "near_suite" if c in has_suite
             else "suite_overlap" if overlap[i]
             else "both_labels" if len(labels[c]) > 1 and not contrast(c)
             else "both_harmful" if len(harmful[c]) > 1 and not contrast(c)
@@ -255,7 +291,8 @@ def build(
 
     summary: dict[str, Any] = {
         "built": datetime.now(UTC).isoformat(timespec="seconds"),
-        "build_key": build_key(sources, suite_ids, cap, seed),
+        "build_key": build_key(sources, suite_ids, cap, seed, holdout),
+        "holdout_seeds_sha256": holdout,
         "seed": seed,
         "mobiusguard_eval": __version__,
         "cap": cap,
@@ -271,7 +308,7 @@ def build(
             s.id: {
                 "licence": s.licence,
                 "role": s.role,
-                "files": [f"{f.location}/{f.path}@{f.revision}" for f in s.files],
+                "files": [_file(f) for f in s.files],
                 "counts": dict(counts[s.id]),
             }
             for s in sources

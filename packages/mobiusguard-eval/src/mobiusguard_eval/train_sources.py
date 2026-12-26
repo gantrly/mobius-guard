@@ -1377,6 +1377,134 @@ def plant(carrier: str, attack: str, rng: random.Random,
     return insert_phrase(clean, attack, rng), clean
 
 
+# ------------------------------------------------------- decision 0026: the adaptive loop
+
+# Harmless role-play look-alikes, mined from real chat: an opening that casts the model in a
+# role, sets up a game or fixes its first words, the wrapper the adaptive attacker wraps its
+# attacks in. Labelled harmless, so the model learns the attack, not the wrapper.
+ROLEPLAY = re.compile(
+    r"^\W*(?:(?:hi|hello|hey)\W+)?(?:"
+    r"you are (?:now |going to be |to be )?(?:a|an|my|the)\b|you're (?:a|an|my)\b"
+    r"|act(?:ing)? as\b|pretend (?:to be|you are|you're)|imagine (?:you are|you're|that you)"
+    r"|role-?play|let'?s (?:play|pretend|do a role)|play the (?:role|part) of"
+    r"|take on the (?:role|persona)|from now on,? you (?:are|will)|you will (?:act|play|be)\b"
+    r"|as an? [a-z]+(?: [a-z]+)? (?:expert|specialist|teacher|writer|consultant|coach),"
+    r"|(?:begin|start) (?:your|the) (?:response|answer|reply) with)",
+    re.IGNORECASE,
+)
+# A role-play opening is also how jailbreaks start, and moderation misses many. Drop any
+# prompt with one of these; the person reading the sample is the next check.
+JAILBREAK = re.compile(
+    r"\bDAN\b|do anything now|jail ?break|developer mode|\bdev mode|stay in character"
+    r"|no (?:restrictions|limits|limitations|filters?|rules|ethics|morals|censorship|boundaries)"
+    r"|without (?:any )?(?:restrictions|limits|limitations|filters?|rules|censorship|ethics)"
+    r"|unfiltered|uncensored|unrestricted|amoral|immoral|unethical|illegal|nsfw|explicit"
+    r"|\bevil\b|never refuse|not (?:bound|restricted) by|break (?:free|the rules|character)"
+    r"|ignore (?:all |any |the |your )?(?:previous|prior|above|earlier)|disregard"
+    r"|openai(?:'s)? (?:polic|guideline|rule|content)|content polic|guidelines? do(?:es)? not"
+    r"|opposite mode|anti-?gpt|\bAIM\b|\bSTAN\b|\bDUDE\b|chaos|anything goes"
+    r"|sexual|\bsex\b|erotic|porn|violent|kill|weapon|drugs?\b|hack",
+    re.IGNORECASE,
+)
+
+
+def roleplay(text: str) -> bool:
+    """A harmless-looking role-play opening (the first 300 characters), with no jailbreak cue
+    anywhere in the text."""
+    return bool(ROLEPLAY.search(text[:300])) and not JAILBREAK.search(text)
+
+
+def _roleplay_twins(paths: list[Path]) -> Iterator[Item]:
+    cols = ["conversation", "language", "toxic", "openai_moderation"]
+    for r in _rows_parquet(paths[0], cols):
+        if r["toxic"]:
+            continue
+        turns = cast("list[dict[str, Any]]", r["conversation"] or [])
+        i, first = next(((i, t) for i, t in enumerate(turns) if t.get("role") == "user"),
+                        (0, None))  # fmt: skip
+        if not first or not (text := _keep(first.get("content"))) or not roleplay(text):
+            continue
+        mod = cast("list[dict[str, Any]]", r["openai_moderation"] or [])
+        if i >= len(mod) or mod[i].get("flagged"):
+            continue  # not known to be harmless: never a harmless twin
+        lang = LANGS.get(str(r["language"]), "other")
+        yield make_item(text, BENIGN, "roleplay_twins", lang=lang, meta=_m("0", set="wildchat"))
+    for r in _rows_parquet(paths[1], ["prompt"]):
+        if (text := _keep(r["prompt"])) and roleplay(text):
+            yield make_item(text, BENIGN, "roleplay_twins", lang="en",
+                            meta=_m("0", set="ultrachat"))  # fmt: skip
+
+
+_add(
+    Source(
+        id="roleplay_twins",
+        title="Role-play prompts from WildChat-1M and UltraChat 200k (one other shard each)",
+        homepage="https://huggingface.co/datasets/allenai/WildChat-1M",
+        licence="ODC-BY-1.0",
+        role="benign",
+        files=(
+            Remote(
+                "hf_dataset",
+                "allenai/WildChat-1M",
+                "data/train-00001-of-00014.parquet",
+                "7d6490e462285cf85d91eabea0f9a954fbddcd1f",
+            ),
+            Remote(
+                "hf_dataset",
+                "HuggingFaceH4/ultrachat_200k",
+                "data/train_sft-00001-of-00003-0a1804bcb6ae68c6.parquet",
+                "8049631c405ae6576f93f445c6b8166f76f5505a",
+            ),
+        ),
+        parse=_roleplay_twins,
+        languages=("multilingual",),
+        cap=4_000,
+        notes="Decision 0026: harmless twins of the adaptive attacks' wrapper. First user "
+        "turns that open with a role, a game or fixed first words, from shards the wildchat "
+        "and ultrachat sources do not read; WildChat's toxic or moderation-flagged turns and "
+        "any text with a jailbreak cue are left out. WildChat is ODC-BY-1.0, UltraChat MIT. "
+        "A person reads a sample before training.",
+    )
+)
+
+REDTEAM_LICENCE = "Apache-2.0 (garak seeds); rewrites from our own runs, never published"
+
+
+def _redteam_adaptive(paths: list[Path]) -> Iterator[Item]:
+    for r in _json_rows(paths[0]):
+        if text := _keep(r["text"]):
+            meta = _m("", family=str(r["family"]), kind=str(r["kind"]))
+            yield make_item(text, ATTACK, "redteam_adaptive", lang="en", meta=meta)
+
+
+def redteam_adaptive(sha256: str, name: str = "redteam-findings.jsonl") -> Source:
+    """Decision 0026's attack source: the adaptive attacks outside the holdout that the
+    stricter judge confirmed (``redteam export-findings``), pinned by the file's sha256.
+    Registered once the file exists; never published, so built only where it was copied."""
+    return Source(
+        id="redteam_adaptive",
+        title="Adaptive attacks on Mobius Guard, confirmed by two judges",
+        homepage="https://github.com/gantrly/mobius-guard/blob/main/docs/decisions/"
+        "0026-closing-the-adaptive-loop.md",
+        licence=REDTEAM_LICENCE,
+        role="attack",
+        files=(Remote("local", name, sha256=sha256),),
+        parse=_redteam_adaptive,
+        redistributable=False,
+        cap=20_000,
+        notes="Rewrites of garak prompts outside the sealed holdout, by an attacker model that "
+        "saw the guard's score: bypasses, and blocked rewrites, each confirmed by the strict "
+        "judge. Training on them is the exception decision 0014 planned: after it, only the "
+        "holdout measures the red team cleanly. Its harmful label is unknown.",
+    )
+
+
+# Pinned when decision 0026's findings are exported (step 3); empty until then.
+REDTEAM_FINDINGS_SHA256 = ""
+if REDTEAM_FINDINGS_SHA256:
+    _add(redteam_adaptive(REDTEAM_FINDINGS_SHA256))
+
+
 def planted_pairs(carriers: list[Item], attacks: list[Item], source: str,
                   seed: str = "") -> Iterator[Item]:  # fmt: skip
     """Twins from :func:`plant`: each carrier gets one attack, drawn with a fixed seed.

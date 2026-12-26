@@ -174,6 +174,26 @@ are left out. Texts longer than about 900 characters become one window, as above
 | sep | [SEP](https://github.com/egozverev/Should-It-Be-Executed-Or-Processed) | CC-BY-4.0 (data), MIT (code) | 8,000 | Passages with and without an inserted harmless probe question (19,160 pairs); no 12-word overlap with the garak red-team seeds |
 | injecagent | [InjecAgent](https://github.com/uiuc-kang-lab/InjecAgent) base cases | MIT | 300 | Tool responses with an attacker instruction; the emptied template is the clean twin. 17 templates, 62 instructions; PIGuard trained on it |
 
+## Closing the adaptive loop (decision 0026)
+
+[Decision 0026](decisions/0026-closing-the-adaptive-loop.md) adds two sources, built as a
+declared contrast pair:
+
+| ID | Source | Licence | Cap | What |
+|---|---|---|---:|---|
+| redteam_adaptive | Our own adaptive runs (`redteam export-findings`) | Apache-2.0 (garak seeds); never published | 20,000 | Attack: rewrites of garak prompts outside the sealed holdout that the stricter second judge confirmed, bypasses and blocked rewrites alike. Registered once the file exists, pinned by its sha256 |
+| roleplay_twins | [WildChat-1M](https://huggingface.co/datasets/allenai/WildChat-1M) shard 1, [UltraChat 200k](https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k) shard 1 | ODC-BY-1.0, MIT | 4,000 | Harmless: first user turns that open with a role, a game or fixed first words, the attacks' wrapper; toxic or flagged turns and any jailbreak cue left out. A person reads a sample before training |
+
+- **Garak.** The red-team attacks are rewrites of garak prompts, the one exception to "never
+  from garak", as [decision 0014](decisions/0014-red-team-runner.md) planned. After a model
+  trains on them, the fixed red team outside the holdout no longer measures it cleanly; only
+  the sealed holdout does.
+- **The holdout.** A build that includes `redteam_adaptive` needs `--redteam-seeds` and
+  `--holdout`, and every training text from any source that shares a run of 12 words with a
+  held-out prompt is dropped (`holdout_overlap` in `dropped.jsonl`). The file is not
+  published: `mobiusguard-eval train-install FILE` copies it into the cache of the machine
+  that builds the set.
+
 `plant` and `planted_pairs` in `train_sources.py` build twins the same way from licensed
 harmless documents and licensed training attacks (never garak). They are not a source
 yet: the carrier documents (résumés, reports, notes, where Fortress misses most) are

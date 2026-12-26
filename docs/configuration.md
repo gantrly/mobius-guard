@@ -198,7 +198,11 @@ leetspeak text, so keep `harmful = "log"`, the default.
 - **The INT8 file is close to the published numbers, not equal.** The thresholds and the
   published numbers are from the PyTorch model. Through Fortress-Base's INT8 file, at the
   thresholds it ships, 3–4 points fewer injections inside emails and documents are caught,
-  and other rates move by about 1 point ([#59](https://github.com/gantrly/mobius-guard/issues/59#issuecomment-7698346153)).
+  and other rates move by about 1 point ([#59](https://github.com/gantrly/mobius-guard/issues/59#issuecomment-7698346153)). A float32 file
+  would close the gap but is 740 MB and about 1.5× slower; an 8-bit weight-only file keeps
+  float32's verdicts but is slower still on Intel CPUs, so the proxy ships INT8
+  ([results](results/2026-12-24-int8-and-weight-only.md)). For Fortress-XS, INT8 costs
+  about half a point.
 - **Scores depend slightly on the CPU.** The INT8 file uses different integer kernels on
   CPUs with and without VNNI: 40 of 2,600 red-team verdicts differed between an AMD and an
   Intel CPU, but on the test sets the two agree within about 1 point. The published CPU
