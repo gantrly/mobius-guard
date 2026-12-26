@@ -21,6 +21,16 @@ All notable changes, per release. The three packages (`mobiusguard-redact`, `mob
   an attacker that sees the score and rewrites up to 10 times got 77% of 587 prompts past
   Fortress-XS and 66% past Fortress-Base by its judge, a worst case; a stricter second judge
   over all 840 bypasses, checked against a hand-read sample, puts it at 60% and 48%.
+- **Closing the adaptive loop: the code** ([decision 0026](docs/decisions/0026-closing-the-adaptive-loop.md)):
+  `redteam adapt --keep-text` keeps every rewrite's text (blocked ones too) in a separate
+  file; `--open-holdout WHY` attacks held-out prompts only and logs the opening.
+  `redteam rejudge --rewrites` judges the kept rewrites, and `redteam export-findings`
+  writes the ones the strict judge confirmed as a training file, never from the holdout.
+  Training sets gain a source for those attacks (registered once the file exists), a
+  harmless role-play source mined from WildChat and UltraChat, and a check that drops any
+  training text sharing 12 words with a held-out red-team prompt
+  (`train-data --redteam-seeds --holdout`); `train-install` puts an unpublished file in
+  the cache.
 - **What INT8 costs, measured against float32**
   ([results](docs/results/2026-12-24-int8-and-weight-only.md)): Fortress-Base's INT8 file
   catches 3–4 points fewer injections inside emails and documents, as #59 found against

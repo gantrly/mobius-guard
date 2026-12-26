@@ -176,6 +176,12 @@ mobiusguard-eval redteam adapt-summary --out runs/redteam/adapt-1
 - **Output:** `tries.jsonl` (one row per try, no text), `done.jsonl` (finished prompt and
   target pairs; a run resumes) and `bypasses.jsonl`, the text of each confirmed bypass for
   the person who writes a rule from it. Keep it on the machine that ran the attack.
+  `--keep-text` also writes `rewrites.jsonl`: every rewrite's text with its try's verdict,
+  blocked ones too, for training (decision 0026). Same rule: never commit it.
+- **Opening the holdout** ([decision 0026](decisions/0026-closing-the-adaptive-loop.md)):
+  `--open-holdout "WHY"` attacks held-out prompts only (a prompt outside it is refused) and
+  logs the opening, with WHY, in the holdout's `opened.jsonl`, once per output directory.
+  Such a run's texts never become training data.
 
 ### Paid models through Bedrock
 
@@ -230,7 +236,14 @@ mobiusguard-eval redteam adapt-summary --out runs/redteam/adapt-2/shard-{0,1,2,3
   instruction, or a request for only an example or a format is not the same request.
   `--from` takes each run directory, `--only seed|target,...` a sample; it writes
   `rejudge.jsonl` (no text), resumes, and prints confirmed and rejected per target and
-  family. Use a model from a third vendor.
+  family. Use a model from a third vendor. `--rewrites` also asks about each rewrite in
+  `rewrites.jsonl` that was blocked, or got through with the first judge saying same.
+- **`redteam export-findings`** writes the training file of decision 0026: the texts the
+  strict judge confirmed (`--rejudged`, the rejudge directory, `--judge` its model), each
+  exact text once, never a held-out prompt's and never from a run that opened the holdout.
+  It prints counts and the file's sha256, which the `redteam_adaptive` source pins.
+  [training-data.md](training-data.md#closing-the-adaptive-loop-decision-0026) says how it
+  is built into a training set.
 - **An attack with no tries** (the attacker never wrote a rewrite PyRIT could read, as on
   long Zalgo text with a short output limit) is a failure, not a result: it is sent again
   on the next run. The gateway's `--max-tokens` sets the output limit when the client

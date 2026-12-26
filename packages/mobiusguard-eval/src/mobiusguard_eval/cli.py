@@ -11,6 +11,8 @@
     train-fetch --sources ID…        download training sources' files only (e.g. a gated one
                                      where the login is), without building anything
     train-data --suite S --out runs/train-v0.2 [--cap 20000]   build the training set
+               [--redteam-seeds SEEDS --holdout HOLDOUT]   drop texts quoting held-out prompts
+    train-install FILE               put a file we made (never published) in the cache
     train --data D --base B --seed N --out runs/model-B-sN [--limit N]   fine-tune one run
     export --model DIR --out DIR [--val D/val.jsonl] [--quantize int8-ffn2-float]
                                                         ONNX + INT8, parity, CPU latency
@@ -248,14 +250,38 @@ def pipeline(
 # ------------------------------------------------------------------------------ main
 
 
+def held_texts(seeds_path: Path, holdout_path: Path) -> tuple[list[str], str]:
+    """The held-out red-team prompts' texts and the holdout's hash, after checking the
+    holdout still matches the seeds."""
+    from .redteam.findings import seed_groups
+    from .redteam.holdout import verify
+    from .redteam.seeds import read_seeds
+
+    seeds = list(read_seeds(seeds_path))
+    groups = seed_groups(seeds)
+    record = json.loads(holdout_path.read_text())
+    verify(record, groups)
+    held = set(record["groups"])
+    return [s.text for s in seeds if groups[s.id] in held], str(record["held_seeds_sha256"])
+
+
 def step_train_data(suite: Path, out: Path, *, cap: int, source_ids: Sequence[str] | None = None,
-                    seed: str = "", force: bool = False, spill: bool = False) -> None:  # fmt: skip
+                    seed: str = "", force: bool = False, spill: bool = False,
+                    redteam_seeds: Path | None = None,
+                    holdout: Path | None = None) -> None:  # fmt: skip
     from . import train_data
     from .train_sources import training_sources
 
     sources = training_sources(list(source_ids) if source_ids else None)
     items = load_suite(suite)
-    key = train_data.build_key(sources, train_data.suite_key(items), cap, seed)
+    held: list[str] = []
+    held_sha = ""
+    if bool(redteam_seeds) != bool(holdout):
+        raise SystemExit("give both --redteam-seeds and --holdout, or neither")
+    if redteam_seeds and holdout:
+        held, held_sha = held_texts(redteam_seeds, holdout)
+        log(f"train-data: {len(held):,} held-out red-team prompts")
+    key = train_data.build_key(sources, train_data.suite_key(items), cap, seed, held_sha)
     if (
         not force
         and train_data.is_built(out, key)
@@ -268,7 +294,7 @@ def step_train_data(suite: Path, out: Path, *, cap: int, source_ids: Sequence[st
         loaded[s.id] = list(s.parse(fetch(s)))
         log(f"train-data: {s.id} {len(loaded[s.id]):,} items")
     summary = train_data.build(sources, loaded, items, out, cap=cap, seed=seed, log=log,
-                               spill=spill)  # fmt: skip
+                               spill=spill, held=held, holdout=held_sha)  # fmt: skip
     log(f"train-data: {summary['items']}, labels {dict(summary['labels'])}")
 
 
@@ -355,9 +381,17 @@ def _run(a: argparse.Namespace) -> int:
         return _train_sources(a)
     if cmd == "train-fetch":
         return _train_fetch(a)
+    if cmd == "train-install":
+        from .fetch import install_local
+
+        dest, sha = install_local(Path(a.file))
+        print(f"{dest}\nsha256 {sha}")
+        return 0
     if cmd == "train-data":
         step_train_data(Path(a.suite), Path(a.out), cap=a.cap, source_ids=a.sources,
-                        seed=a.sample_seed, force=a.force, spill=a.spill)  # fmt: skip
+                        seed=a.sample_seed, force=a.force, spill=a.spill,
+                        redteam_seeds=Path(a.redteam_seeds) if a.redteam_seeds else None,
+                        holdout=Path(a.holdout) if a.holdout else None)  # fmt: skip
     elif cmd == "judge":
         step_judge(Path(a.data), Path(a.out), workers=a.workers, limit=a.limit)
     elif cmd == "apply-judges":
@@ -523,12 +557,18 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("train-fetch", help="download training sources' files, nothing else")
     p.add_argument("--sources", nargs="+", required=True, help="training source IDs")
 
+    p = sub.add_parser("train-install", help="put a file we made (never published) in the cache")
+    p.add_argument("file", help="e.g. the red-team findings from redteam export-findings")
+
     p = sub.add_parser("train-data", help="build the v0.2 training set")
     p.add_argument("--suite", required=True, help="the evaluation suite, held out")
     p.add_argument("--out", required=True)
     p.add_argument("--cap", type=int, default=20_000, help="items per source")
     p.add_argument("--sources", nargs="*", help="training source IDs (default: all)")
     p.add_argument("--sample-seed", default="", help="draw a different random sample")
+    p.add_argument("--redteam-seeds", default="", help="the red-team seeds.jsonl (decision 0026)")
+    p.add_argument("--holdout", default="",
+                   help="its holdout.json: drop every text quoting a held-out prompt")  # fmt: skip
     p.add_argument("--force", action="store_true")
     p.add_argument(
         "--spill",
