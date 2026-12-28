@@ -16,6 +16,7 @@ from mobiusguard_eval.compare import (
     compare_part,
     cut_above,
     decide,
+    expand,
     groups,
     holdout_outcomes,
     holm,
@@ -249,3 +250,14 @@ def test_holdout_fewer_bypasses_after_is_better(tmp_path: Path) -> None:
                if r["name"] == "adaptive holdout")  # fmt: skip
     assert row["per_seed"] == {"fixed": [60.0], "broke": [0.0]}
     assert row["delta"] == pytest.approx(-0.3)
+
+
+def test_expand_matches_directories_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    for d in ("run/adapt-small/shard-0", "run/adapt-rest/shard-1"):
+        (tmp_path / d).mkdir(parents=True)
+    (tmp_path / "run/adapt-small/shard-0.log").write_text("")
+    monkeypatch.chdir(tmp_path)
+    got = expand(["run/adapt-*/shard-*", "plain"])
+    assert [str(p) for p in got] == ["run/adapt-rest/shard-1", "run/adapt-small/shard-0", "plain"]
+    with pytest.raises(ValueError, match="no directory matches"):
+        expand(["run/typo-*"])

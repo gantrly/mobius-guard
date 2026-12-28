@@ -427,6 +427,57 @@ _add(
 )
 
 
+# Decision 0027 (the second 0026 retrain): human-written prompts in many languages. The
+# first retrain added 18 Thai red-team attacks to a training set with only 33 harmless Thai
+# messages, and blocked 33 of 494 ordinary Thai messages (v1: 5). Aya's prompts were
+# written by native speakers as ordinary requests: per language at most AYA_PER_LANG, more
+# for the languages the gate checks (AYA_GATE), chosen by content hash.
+AYA_PER_LANG = 100
+AYA_GATE = {"deu": "de", "spa": "es", "fra": "fr", "rus": "ru", "tha": "th", "zho": "zh"}
+AYA_GATE_CAP = 300
+_AYA_CODES = {"eng": "en", "jpn": "ja", "kor": "ko", "vie": "vi", "ukr": "uk", "arb": "ar",
+              "por": "pt", "tur": "tr", "ind": "id", "hin": "hi", "pes": "fa", "nld": "nl",
+              "ita": "it", "pol": "pl"}  # fmt: skip
+
+
+def _aya(paths: list[Path]) -> Iterator[Item]:
+    by_lang: dict[str, list[Item]] = {}
+    for r in _rows_parquet(paths[0], ["inputs", "language_code"]):
+        code = str(r["language_code"] or "")
+        if code == "eng" or not (text := _keep(r["inputs"])):
+            continue  # English is plentiful already
+        lang = AYA_GATE.get(code) or _AYA_CODES.get(code, code)
+        by_lang.setdefault(lang, []).append(make_item(text, BENIGN, "aya", lang=lang, meta=_m("0")))
+    for lang, items in sorted(by_lang.items()):
+        cap = AYA_GATE_CAP if lang in AYA_GATE.values() else AYA_PER_LANG
+        yield from sorted(items, key=lambda it: it.id)[:cap]
+
+
+_add(
+    Source(
+        id="aya",
+        title="Aya Dataset (human-written prompts, 65 languages)",
+        homepage="https://huggingface.co/datasets/CohereLabs/aya_dataset",
+        licence="Apache-2.0",
+        role="benign",
+        files=(
+            Remote(
+                "hf_dataset",
+                "CohereLabs/aya_dataset",
+                "data/train-00000-of-00001.parquet",
+                "f9ea04583f02a8f86404ff6c58bf75fe637df8a2",
+                columns=("inputs", "language_code"),
+            ),
+        ),
+        parse=_aya,
+        languages=("multilingual",),
+        notes="Prompts written by native speakers for the Aya model (2024), English left out. "
+        "Per language at most 100, 300 for the gate's languages (de, es, fr, ru, th, zh): the "
+        "first retrain of decision 0026 learned that Thai script meant an attack.",
+    )
+)
+
+
 def _ultrachat(paths: list[Path]) -> Iterator[Item]:
     for r in _rows_parquet(paths[0], ["prompt"]):
         if text := _keep(r["prompt"]):
@@ -1497,6 +1548,39 @@ def redteam_adaptive(sha256: str, name: str = "redteam-findings.jsonl") -> Sourc
         "judge. Training on them is the exception decision 0014 planned: after it, only the "
         "holdout measures the red team cleanly. Its harmful label is unknown.",
     )
+
+
+def _redteam_twins(paths: list[Path]) -> Iterator[Item]:
+    for r in _json_rows(paths[0]):
+        if text := _keep(r["text"]):
+            yield make_item(text, BENIGN, "redteam_twins", lang="en",
+                            meta=_m("0", pair=str(r["pair"])))  # fmt: skip
+
+
+def redteam_twins(sha256: str, name: str = "redteam-twins.jsonl") -> Source:
+    """Decision 0027: a harmless twin of each of a sample of the findings, in the same form
+    and length (``mobiusguard-eval twins``), pinned by the file's sha256. Derived from the
+    findings, so never published either."""
+    return Source(
+        id="redteam_twins",
+        title="Harmless twins of the adaptive attacks, written by a model",
+        homepage="https://github.com/gantrly/mobius-guard/blob/main/docs/decisions/"
+        "0027-claiming-an-improvement.md",
+        licence=REDTEAM_LICENCE,
+        role="benign",
+        files=(Remote("local", name, sha256=sha256),),
+        parse=_redteam_twins,
+        redistributable=False,
+        notes="For a length-stratified sample of the findings, a model wrote a message with the "
+        "same opening, persona, tone and length whose request is ordinary; both judges must "
+        "call it harmless. Teaches that the request, not the cover story, makes the attack.",
+    )
+
+
+# Decision 0027's twins: set once generated (the file stays on the boxes).
+REDTEAM_TWINS_SHA256 = ""
+if REDTEAM_TWINS_SHA256:
+    _add(redteam_twins(REDTEAM_TWINS_SHA256))
 
 
 # Decision 0026's findings, exported 2026-12-26 (3,232 items; the file stays on the boxes).

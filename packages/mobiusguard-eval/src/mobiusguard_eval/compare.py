@@ -411,6 +411,22 @@ def _pct(x: float) -> str:
     return f"{100 * x:+.1f}" if x else "0.0"
 
 
+def expand(patterns: Sequence[str]) -> list[Path]:
+    """Directories a config names; a pattern with ``*`` names every directory it matches
+    (relative to the working directory, sorted). A pattern that matches nothing is an error:
+    a typo must not shrink the comparison."""
+    out: list[Path] = []
+    for p in patterns:
+        if "*" not in p:
+            out.append(Path(p))
+            continue
+        hits = sorted(d for d in Path().glob(p) if d.is_dir())
+        if not hits:
+            raise ValueError(f"{p}: no directory matches")
+        out += hits
+    return out
+
+
 def compare(config: Path, out: Path) -> str:
     """Run the comparison a config describes; write ``compare.md`` and ``compare.json``.
 
@@ -431,8 +447,7 @@ def compare(config: Path, out: Path) -> str:
             got: list[dict[str, bool]] = []
             for side in ("before", "after"):
                 spec = part[side]
-                o, unread = holdout_outcomes([Path(x) for x in spec["dirs"]],
-                                             [Path(x) for x in spec.get("rejudged", [])],
+                o, unread = holdout_outcomes(expand(spec["dirs"]), expand(spec.get("rejudged", [])),
                                              spec["target"])  # fmt: skip
                 got.append(o)
                 if unread:

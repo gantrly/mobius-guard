@@ -14,6 +14,12 @@ All notable changes, per release. The three packages (`mobiusguard-redact`, `mob
   on marked, and the held-out adaptive prompts compared by exact McNemar. The config, written
   before the candidate is scored, names the key checks; the verdict is better, worse or no
   change. `mobiusguard_eval.external` writes outside test sets as suites.
+- **Harmless twins of red-team findings** (decision 0026, second round):
+  `mobiusguard-eval twins` asks a Bedrock model for a harmless message in the same form and
+  length as each of a sample of the findings, checkpointed and stopped at a dollar cap;
+  `twins-export` writes the training file and its sha256. New training sources
+  `redteam_twins` and `aya` (human-written prompts in many languages). `compare` configs
+  may name holdout run directories with `*`.
 - **Adaptive runs with paid models** ([decision 0025](docs/decisions/0025-measured-adaptive-run.md)):
   `mobiusguard-eval redteam bedrock-gateway` serves Bedrock models to the attacker and the
   judge through a local OpenAI-compatible endpoint, records each call's tokens and dollars,

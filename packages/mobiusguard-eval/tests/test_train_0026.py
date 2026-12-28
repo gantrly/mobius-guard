@@ -126,7 +126,10 @@ def test_the_red_team_source_reads_the_export_as_attacks(tmp_path: Path) -> None
 
 
 def test_red_team_attacks_and_role_play_twins_are_a_declared_contrast() -> None:
-    assert frozenset({"redteam_adaptive", "roleplay_twins"}) in train_data.CONTRAST
+    # decision 0027 adds the model-written twins of the findings to the same group
+    group = frozenset({"redteam_adaptive", "roleplay_twins", "redteam_twins"})
+    assert group in train_data.CONTRAST
+    assert "redteam_twins" in train_data.NEEDS_HOLDOUT
 
 
 @pytest.mark.parametrize(

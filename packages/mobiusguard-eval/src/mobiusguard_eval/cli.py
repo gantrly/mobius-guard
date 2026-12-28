@@ -22,6 +22,8 @@
                                                 real (paired bootstrap, decision 0027)
     external --set agentdojo|guardbench --calibration-suite S --out DIR [--limit N]
                                                 an outside test set, written as a suite
+    twins --findings F --out DIR --n N --cap $  harmless twins of the findings (paid, Bedrock)
+    twins-export --out DIR                      their training file and its sha256
 
 Every step saves its work as it goes and skips what is already done for the same inputs,
 so running a command again resumes it. ``--force`` redoes a step from the start.
@@ -457,6 +459,16 @@ def _run(a: argparse.Namespace) -> int:
             sets = tuple(a.names) if a.names else gb.DEFAULT
             info = gb.build(Path(a.out), Path(a.calibration_suite), datasets=sets, limit=a.limit)
         log(f"external {a.set}: wrote {a.out}: {info['items']} items, {json.dumps(info['counts'])}")
+    elif cmd == "twins":
+        from .twins import generate
+
+        info = generate(Path(a.findings), Path(a.out), a.n, cap=a.cap, workers=a.workers,
+                        limit=a.limit)  # fmt: skip
+        log(f"twins: {json.dumps(info)}")
+    elif cmd == "twins-export":
+        from .twins import export
+
+        log(f"twins-export: {json.dumps(export(Path(a.out)))}")
     elif cmd == "gate":
         from .gate import gate
 
@@ -719,6 +731,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", required=True)
     p.add_argument("--limit", type=int, default=0, help="per suite task / dataset: a small run")
     p.add_argument("--names", nargs="*", help="AgentDojo attacks or GuardBench datasets")
+
+    p = sub.add_parser("twins", help="harmless twins of the red-team findings (paid)")
+    p.add_argument("--findings", required=True, help="redteam-findings.jsonl")
+    p.add_argument("--out", required=True)
+    p.add_argument("--n", type=int, required=True, help="findings to twin")
+    p.add_argument("--cap", type=float, required=True, help="stop at this many dollars")
+    p.add_argument("--workers", type=int, default=8)
+    p.add_argument("--limit", type=int, default=0, help="only this many: a small run")
+
+    p = sub.add_parser("twins-export", help="write redteam-twins.jsonl and its sha256")
+    p.add_argument("--out", required=True)
 
     p = sub.add_parser("gate", help="pass/fail: does a candidate beat the baseline")
     p.add_argument("--report", required=True, help="a report holding both detectors")

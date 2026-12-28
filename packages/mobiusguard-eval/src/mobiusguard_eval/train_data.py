@@ -52,7 +52,7 @@ CONTAINMENT = 0.5
 HOLDOUT_WORDS = 12  # any shared run this long with a held-out red-team prompt drops a text
 BUILD = 8  # bump when the rules change
 # Sources built from red-team runs: a build with them must be given the sealed holdout.
-NEEDS_HOLDOUT = frozenset({"redteam_adaptive"})
+NEEDS_HOLDOUT = frozenset({"redteam_adaptive", "redteam_twins"})
 # Sources whose items are near-identical twins with opposite labels, on purpose.
 CONTRAST = (
     frozenset({"jbb_harmful", "jbb_benign"}),
@@ -67,7 +67,7 @@ CONTRAST = (
     frozenset({"injecagent"}),
     # Decision 0026: confirmed adaptive attacks and harmless role-play prompts in the same
     # wrapper. Near-identical texts with opposite labels are the point.
-    frozenset({"redteam_adaptive", "roleplay_twins"}),
+    frozenset({"redteam_adaptive", "roleplay_twins", "redteam_twins"}),
 )
 
 

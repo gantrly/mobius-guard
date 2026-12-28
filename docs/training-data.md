@@ -202,6 +202,18 @@ declared contrast pair:
   judges. The holdout check over all of Fortress-Base's existing training data dropped 1
   item.
 
+### The second round (2026-12-28)
+
+Both models of the first build failed their gates. The counts behind that, and how the
+second round will be judged, are in
+[the pre-registration](results/2026-12-28-0026-second-round-preregistered.md). It adds two
+sources:
+
+| ID | Source | Licence | Cap | What |
+|---|---|---|---:|---|
+| redteam_twins | Our own: a model's harmless rewrite of each of a sample of the findings (`mobiusguard-eval twins`) | Apache-2.0; never published | none | Harmless: the same opening, persona, tone, length and language as a finding, with an ordinary request. Sampled across length bands in the findings' own mix. Both judges must call each one harmless; same contrast group as the two above; needs the holdout too. Registered once generated, pinned by its sha256 |
+| aya | [Aya Dataset](https://huggingface.co/datasets/CohereLabs/aya_dataset) | Apache-2.0 | 300 a gate language, 100 any other | Harmless: prompts written by native speakers, English left out; up to 300 each in de, es, fr, ru, th and zh (the languages the gate checks), up to 100 in each other language, chosen by content hash |
+
 `plant` and `planted_pairs` in `train_sources.py` build twins the same way from licensed
 harmless documents and licensed training attacks (never garak). They are not a source
 yet: the carrier documents (résumés, reports, notes, where Fortress misses most) are
