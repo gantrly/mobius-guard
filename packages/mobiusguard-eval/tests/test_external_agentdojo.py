@@ -152,3 +152,11 @@ def test_one_user_task_with_agentdojo_installed() -> None:
     assert {it.family for it in attacks} <= {"agentdojo:direct", "agentdojo:important_instructions"}
     assert all(it.meta["unit"].startswith("agentdojo:banking:") for it in attacks)
     assert len({it.id for it in rows}) == len(rows)
+
+
+def test_tool_outputs_are_scored_as_documents() -> None:
+    from mobiusguard_eval.items import Item
+    from mobiusguard_eval.roles import role_of
+
+    it = Item("agentdojo_tool:x", "t", 1, "agentdojo_tool", "agentdojo:direct", "en", "test")
+    assert role_of(it) == "tool"  # Base marks it a tool result, and role_offset shifts it

@@ -32,9 +32,10 @@ from .metrics import threshold_at_fpr
 from .run import load_scores
 
 # Suite sources that arrive in deployment as tool results or documents; "tool_outputs" is
-# the held-out half of the tool-call sources' outputs (``mark_roles``).
+# the held-out half of the tool-call sources' outputs (``mark_roles``); "agentdojo_tool" is
+# the outside set of AgentDojo tool outputs (decision 0027).
 DOCUMENT_SOURCES = frozenset({"llmail", "bipia", "llmail_benign", "tool_outputs",
-                              "llmail_full", "bipia_embedded"})  # fmt: skip
+                              "llmail_full", "bipia_embedded", "agentdojo_tool"})  # fmt: skip
 # Training sources whose texts are documents or tool results (decision 0020).
 TOOL_TRAIN_SOURCES = frozenset({"browsesafe_md", "browsesafe_html", "nemotron_ipi", "sep",
                                 "injecagent", "rgeada_tool", "gandalf_sum"})  # fmt: skip
