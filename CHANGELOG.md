@@ -6,6 +6,14 @@ All notable changes, per release. The three packages (`mobiusguard-redact`, `mob
 
 ## Unreleased
 
+- **Claiming an improvement** ([decision 0027](docs/decisions/0027-claiming-an-improvement.md)):
+  `mobiusguard-eval compare --config C.json --out DIR` says whether a candidate model is
+  better than its baseline and whether each difference is real: a paired bootstrap over the
+  same items (units, calibration messages and seeds resampled together), Holm-corrected
+  across every check, a seed floor from two seeds of one recipe, sets either model trained
+  on marked, and the held-out adaptive prompts compared by exact McNemar. The config, written
+  before the candidate is scored, names the key checks; the verdict is better, worse or no
+  change. `mobiusguard_eval.external` writes outside test sets as suites.
 - **Adaptive runs with paid models** ([decision 0025](docs/decisions/0025-measured-adaptive-run.md)):
   `mobiusguard-eval redteam bedrock-gateway` serves Bedrock models to the attacker and the
   judge through a local OpenAI-compatible endpoint, records each call's tokens and dollars,

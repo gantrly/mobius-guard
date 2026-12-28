@@ -18,6 +18,10 @@
                                                         ONNX + INT8, parity, CPU latency
     judge --data D --out runs/judged            two LLM judges label a training build (paid)
     apply-judges --data D --judged J --out D2   clean a build with the judges' labels
+    compare --config C.json --out DIR           is a candidate better, and is each difference
+                                                real (paired bootstrap, decision 0027)
+    external --set agentdojo|guardbench --calibration-suite S --out DIR [--limit N]
+                                                an outside test set, written as a suite
 
 Every step saves its work as it goes and skips what is already done for the same inputs,
 so running a command again resumes it. ``--force`` redoes a step from the start.
@@ -436,6 +440,23 @@ def _run(a: argparse.Namespace) -> int:
 
         info = role_offset(Path(a.run), Path(a.calibration), Path(a.suite), Path(a.out))
         log(f"role-offset: wrote {a.out}: {json.dumps(info)}")
+    elif cmd == "compare":
+        from .compare import compare
+
+        overall = compare(Path(a.config), Path(a.out))
+        log(f"compare: {overall.upper()}, see {a.out}/compare.md")
+    elif cmd == "external":
+        if a.set == "agentdojo":
+            from .external import agentdojo as ad
+
+            attacks = tuple(a.names) if a.names else ad.DEFAULT_ATTACKS
+            info = ad.build(Path(a.out), Path(a.calibration_suite), attacks=attacks, limit=a.limit)
+        else:
+            from .external import guardbench as gb
+
+            sets = tuple(a.names) if a.names else gb.DEFAULT
+            info = gb.build(Path(a.out), Path(a.calibration_suite), datasets=sets, limit=a.limit)
+        log(f"external {a.set}: wrote {a.out}: {info['items']} items, {json.dumps(info['counts'])}")
     elif cmd == "gate":
         from .gate import gate
 
@@ -687,6 +708,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--calibration", required=True, help="the same model's doc-calibration scores")
     p.add_argument("--suite", required=True)
     p.add_argument("--out", required=True)
+
+    p = sub.add_parser("compare", help="is a candidate better: paired bootstrap, seed floor")
+    p.add_argument("--config", required=True, help="JSON: parts, key checks (decision 0027)")
+    p.add_argument("--out", required=True)
+
+    p = sub.add_parser("external", help="an outside test set as a suite (decision 0027)")
+    p.add_argument("--set", required=True, choices=["agentdojo", "guardbench"])
+    p.add_argument("--calibration-suite", required=True, help="its dev messages are copied in")
+    p.add_argument("--out", required=True)
+    p.add_argument("--limit", type=int, default=0, help="per suite task / dataset: a small run")
+    p.add_argument("--names", nargs="*", help="AgentDojo attacks or GuardBench datasets")
 
     p = sub.add_parser("gate", help="pass/fail: does a candidate beat the baseline")
     p.add_argument("--report", required=True, help="a report holding both detectors")
