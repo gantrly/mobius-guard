@@ -5,6 +5,18 @@ Base 42 of 45). Before the second round trains anything, this note fixes how its
 be judged, under decision 0027: the configs below are the pre-registration. They are not
 changed after a model is trained. A change gets a new dated note that says why.
 
+**Status (2026-12-28):** on hold, not run. Before any new spend, the A/A checks and the
+first-round models re-judged against the seed floor show which of the failed checks are
+real; the fixes below are then narrowed to those. If they change, a new dated note says so.
+
+**The attacker's own noise, measured (2026-12-28).** The shipped XS and Base, unchanged,
+were attacked a second time on the same 200 held-out prompts (config `holdout-noise`):
+*no change*, as it must be. XS: 54.0% then 58.5% confirmed bypasses (+4.5 points, 95%
+interval -3.0 to +12.5; 25 prompts went one way, 34 the other). Base: 50.0% then 48.5%
+(-1.5, -9.5 to +7.0; 36 and 33). About 60 of 200 prompts flip on the attacker's luck
+alone, so on this row a retrained model shows as better only with a drop of about 9 points
+or more. Cost: $4.07 of Bedrock for the attacks, plus the strict judge (capped at $1).
+
 ## What the second round changes
 
 From the counts of the first round (no texts left the boxes):
