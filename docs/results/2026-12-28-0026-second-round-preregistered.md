@@ -5,8 +5,10 @@ Base 42 of 45). Before the second round trains anything, this note fixes how its
 be judged, under decision 0027: the configs below are the pre-registration. They are not
 changed after a model is trained. A change gets a new dated note that says why.
 
-**Status (2026-12-28, evening):** approved and started, as amended below before any
-round-2 model was trained. The earlier hold ended once the A/A checks and the first-round
+**Status (2026-12-29):** run, as amended below before any round-2 model was trained.
+Results: [2026-12-29](2026-12-29-0026-second-round.md) (XS better, Base no change, XS gate
+43 of 45, shipped with two exceptions, [decision 0028](../decisions/0028-fortress-xs-v2-gate-exceptions.md)).
+Earlier status (2026-12-28, evening): approved and started. The earlier hold ended once the A/A checks and the first-round
 models, re-judged against the seed floor, showed which failed checks were real.
 
 ## Amendment before training (2026-12-28, evening)

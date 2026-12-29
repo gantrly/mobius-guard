@@ -2,6 +2,10 @@
 
 - **Status:** accepted, 2026-12-24. Budget about $77 (about $17 of Bedrock, the rest boxes),
   200 holdout prompts; each paid step shows a small run's measured figures before it runs.
+- **Outcome (2026-12-29):** the second round ([results](../results/2026-12-29-0026-second-round.md))
+  gave a Fortress-XS better than v1 (shipped with two gate exceptions,
+  [0028](0028-fortress-xs-v2-gate-exceptions.md), released with the next Fortress version)
+  and no change for Fortress-Base. The after measurement on the holdout comes with that release.
 - **Builds on:** [0014](0014-red-team-runner.md) (reviewed patches, the gate, the sealed
   holdout, findings as a training source), [0016](0016-adaptive-attacks.md) and
   [0025](0025-measured-adaptive-run.md) (the adaptive run), [0006](0006-evaluation-rules.md)
