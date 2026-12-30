@@ -204,9 +204,8 @@ ONNX_MODELS = {
     "fortress-xs": OnnxModel(
         name="fortress-xs",
         repo="gantrly/fortress-xs",
-        # TODO(0.3.3): the 2.0.0 commit, once uploaded; until then 1.0.0's files, whose
-        # fortress.json has no views thresholds, so only the original text is scored.
-        revision="420ca0aa43fdee63ae6d7be44524a890f275c12a",
+        # 2.0.0 (decision 0028): role-marked, a threshold per role and per view
+        revision="eb55a25f666b35798d446312c91f196c1c518618",  # 2.0.0 (tag v2.0.0)
         licence="Apache-2.0",
     ),
     # The previous major version by name, for anyone who keeps it (decision 0029): 1.0.1 is
@@ -214,8 +213,7 @@ ONNX_MODELS = {
     "fortress-xs-1": OnnxModel(
         name="fortress-xs-1",
         repo="gantrly/fortress-xs",
-        # TODO(0.3.3): the 1.0.1 commit, once uploaded.
-        revision="420ca0aa43fdee63ae6d7be44524a890f275c12a",
+        revision="e47fbac402c4438ab49c16954d62b658c8959524",  # 1.0.1 (tag v1.0.1)
         licence="Apache-2.0",
     ),
     # The larger model (decision 0024): DeBERTa-v3-base, role-marked; more accurate, about
@@ -223,7 +221,7 @@ ONNX_MODELS = {
     "fortress-base": OnnxModel(
         name="fortress-base",
         repo="gantrly/fortress-base",
-        revision="e33cc8f7d6ed70a4473f2b5eb3b98ee1c6d32826",  # v1
+        revision="e33cc8f7d6ed70a4473f2b5eb3b98ee1c6d32826",  # 1.0.0
         licence="Apache-2.0",
     ),
 }

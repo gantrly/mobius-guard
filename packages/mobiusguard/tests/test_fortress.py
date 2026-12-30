@@ -100,9 +100,10 @@ def test_an_unpublished_model_needs_a_local_directory() -> None:
 def test_fortress_is_pinned_to_a_full_commit() -> None:
     from mobiusguard.classifier import ONNX_MODELS
 
-    rev = ONNX_MODELS["fortress-xs"].revision
-    assert len(rev) == 40
-    assert all(c in "0123456789abcdef" for c in rev)
+    revs = {k: m.revision for k, m in ONNX_MODELS.items()}
+    assert all(re.fullmatch(r"[0-9a-f]{40}", r) for r in revs.values())
+    # Decision 0029: the default and the previous major version are different files.
+    assert revs["fortress-xs"] != revs["fortress-xs-1"]
 
 
 # ------------------------------------------------------------------------------ every view
