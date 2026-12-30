@@ -378,6 +378,22 @@ def test_fortress_json_can_ship_a_tool_threshold_and_the_marker_flag(tmp_path: P
     assert (g.attack_threshold, g.tool_threshold, g.role_marker) == (5.0, 2.5, True)
 
 
+def test_fortress_xs_1_0_0_stays_available_by_name(tmp_path: Path) -> None:
+    """Decision 0029: 1.0.0 keeps its pinned files and its every-view threshold, and reads
+    every text without role marks."""
+    from mobiusguard.classifier import ONNX_MODELS
+
+    spec = ONNX_MODELS["fortress-xs-1.0.0"]
+    assert (spec.repo, spec.revision) == (
+        "gantrly/fortress-xs",
+        "420ca0aa43fdee63ae6d7be44524a890f275c12a",
+    )
+    assert spec.views_attack == (2.7634, 3.110666513442993)
+    _tiny_model(tmp_path)
+    g = Guard(Config(policy=Policy(classifier="fortress-xs-1.0.0", classifier_dir=str(tmp_path))))
+    assert (g.attack_threshold, g.role_marker) == (4.5, False)
+
+
 def test_fortress_base_is_pinned_and_reads_its_role_thresholds(tmp_path: Path) -> None:
     """Decision 0024: the larger model, pinned by Hugging Face commit, role-marked, with its
     own thresholds."""

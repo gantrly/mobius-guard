@@ -212,6 +212,15 @@ ONNX_MODELS = {
         # original text (docs/results/2026-11-10-classifier-views.md)
         views_attack=(2.7634, 3.110666513442993),
     ),
+    # Fortress-XS 1.0.0 by name, for anyone who keeps it after the default moves on
+    # (decision 0029): the same files and thresholds as "fortress-xs" was in 0.2.0-0.3.2.
+    "fortress-xs-1.0.0": OnnxModel(
+        name="fortress-xs-1.0.0",
+        repo="gantrly/fortress-xs",
+        revision="420ca0aa43fdee63ae6d7be44524a890f275c12a",  # 1.0.0
+        licence="Apache-2.0",
+        views_attack=(2.7634, 3.110666513442993),
+    ),
     # The larger model (decision 0024): DeBERTa-v3-base, role-marked; more accurate, about
     # 4x the transformer's parameters. Its fortress.json ships every threshold it uses.
     "fortress-base": OnnxModel(

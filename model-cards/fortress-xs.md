@@ -164,7 +164,8 @@ Version 2.0.0 is a new major version: **it is called differently.** Versions fol
   ([decision 0028](https://github.com/gantrly/mobius-guard/blob/main/docs/decisions/0028-fortress-xs-v2-gate-exceptions.md)):
   harmless leetspeak blocked 6.3% against a 5% bar (1.0.0: 74.6%), and harmless documents
   with embedded content blocked 12.6% against 10.3% (1.0.0: 4.2%). See *Limits*.
-- **To keep 1.0.0,** download it at the tag `v1.0.0`.
+- **To keep 1.0.0:** in Mobius Guard 0.3.3 or later, `classifier = "fortress-xs-1.0.0"`;
+  on its own, download this model at the tag `v1.0.0`.
 
 | | Fortress-XS 1.0.0 | **Fortress-XS 2.0.0** | Fortress-Base 1.0.0 |
 |---|---|---|---|
