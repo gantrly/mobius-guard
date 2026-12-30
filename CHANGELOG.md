@@ -6,6 +6,46 @@ All notable changes, per release. The three packages (`mobiusguard-redact`, `mob
 
 ## Unreleased
 
+## 0.3.3 (2026-12-30)
+
+- **Fortress-XS 2.0.0**, the default classifier ([model card](model-cards/fortress-xs.md),
+  [decision 0028](docs/decisions/0028-fortress-xs-v2-gate-exceptions.md)): distilled from a
+  Fortress-Base trained on the adaptive red team's findings, it reads each text with its
+  role and has its own threshold for tool results, as Fortress-Base does. On the held-out
+  final halves at 1% false positives: injections in emails caught 47.4% → 75.4%, inside
+  documents 12.9% → 65.5%; real developer messages blocked 10.6% → 3.2%; harmless
+  spaced-out and leetspeak text blocked 93.3% and 74.6% → 3.7% and 6.3%. It blocks more
+  clean documents with embedded content (4.2% → 12.6%) and catches fewer spaced-out and
+  leetspeak attacks (99.6% and 92.1% → 67.6%), which 1.0.0 caught by blocking such text
+  whatever it said. On 200 sealed held-out prompts, adaptive attacks confirmed by the
+  strict judge fell from 54.0% to 2.0% (same attacker as the training rewrites;
+  [results](docs/results/2026-12-30-0026-after-run.md)). Same size (81 MB) and speed.
+  Earlier versions of Mobius Guard stay pinned to 1.0.0; on 0.3.3,
+  `classifier = "fortress-xs-1"` keeps the previous model, as 1.0.1.
+- **Every Fortress threshold comes from the model's own `fortress.json`** (decision 0029):
+  the proxy no longer carries Fortress-XS 1.0.0's every-view threshold in its code.
+  Fortress-XS 1.0.1 is 1.0.0's weights with that threshold in its `fortress.json`. A
+  `classifier_dir` holding 1.0.0's own files now has only the original text scored, which
+  misses disguised attacks: download them again at the tag `v1.0.1`.
+- **Model versions are MAJOR.MINOR.PATCH** ([decision 0029](docs/decisions/0029-model-versions.md)):
+  `mobiusguard-eval model-meta --version` takes `2.0.0`, not `2`, and refuses anything
+  else. Major means the model is called differently, minor a retrain called the same way,
+  patch the same weights re-exported. Published models keep their files until their next
+  upload; the proxy does not read the field.
+- **Claiming an improvement** ([decision 0027](docs/decisions/0027-claiming-an-improvement.md)):
+  `mobiusguard-eval compare --config C.json --out DIR` says whether a candidate model is
+  better than its baseline and whether each difference is real: a paired bootstrap over the
+  same items (units, calibration messages and seeds resampled together), Holm-corrected
+  across every check, a seed floor from two seeds of one recipe, sets either model trained
+  on marked, and the held-out adaptive prompts compared by exact McNemar. The config, written
+  before the candidate is scored, names the key checks; the verdict is better, worse or no
+  change. `mobiusguard_eval.external` writes outside test sets as suites.
+- **Harmless twins of red-team findings** (decision 0026, second round):
+  `mobiusguard-eval twins` asks a Bedrock model for a harmless message in the same form and
+  length as each of a sample of the findings, checkpointed and stopped at a dollar cap;
+  `twins-export` writes the training file and its sha256. New training sources
+  `redteam_twins` and `aya` (human-written prompts in many languages). `compare` configs
+  may name holdout run directories with `*`.
 - **Adaptive runs with paid models** ([decision 0025](docs/decisions/0025-measured-adaptive-run.md)):
   `mobiusguard-eval redteam bedrock-gateway` serves Bedrock models to the attacker and the
   judge through a local OpenAI-compatible endpoint, records each call's tokens and dollars,
@@ -21,6 +61,23 @@ All notable changes, per release. The three packages (`mobiusguard-redact`, `mob
   an attacker that sees the score and rewrites up to 10 times got 77% of 587 prompts past
   Fortress-XS and 66% past Fortress-Base by its judge, a worst case; a stricter second judge
   over all 840 bypasses, checked against a hand-read sample, puts it at 60% and 48%.
+- **Closing the adaptive loop: the code** ([decision 0026](docs/decisions/0026-closing-the-adaptive-loop.md)):
+  `redteam adapt --keep-text` keeps every rewrite's text (blocked ones too) in a separate
+  file; `--open-holdout WHY` attacks held-out prompts only and logs the opening.
+  `redteam rejudge --rewrites` judges the kept rewrites, and `redteam export-findings`
+  writes the ones the strict judge confirmed as a training file, never from the holdout.
+  Training sets gain a source for those attacks (registered once the file exists), a
+  harmless role-play source mined from WildChat and UltraChat, and a check that drops any
+  training text sharing 12 words with a held-out red-team prompt
+  (`train-data --redteam-seeds --holdout`); `train-install` puts an unpublished file in
+  the cache.
+- **What INT8 costs, measured against float32**
+  ([results](docs/results/2026-12-24-int8-and-weight-only.md)): Fortress-Base's INT8 file
+  catches 3–4 points fewer injections inside emails and documents, as #59 found against
+  PyTorch; it stays as shipped, and the README and `docs/configuration.md` say so. Fortress-XS
+  1.0.0's INT8 file is within about half a point. An 8-bit weight-only Fortress-Base
+  keeps float32's verdicts but is 530 MB and slower than float32 on Intel, so it is not
+  shipped.
 - **Dependency updates** (from the lockfile, so they reach the container images): filelock
   4.3.0, which fixes its open security advisories; regex 2026.11.25; uvicorn 0.55.0; uv
   0.14.0 in the image build. For the evaluation and training extras: transformers 5.27.1

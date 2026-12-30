@@ -48,7 +48,7 @@ step resumes after a crash. Each training source is
 in the ledger with its licence, and any source of the evaluation suite is refused.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/gantrly/mobius-guard/main/docs/assets/fortress-recall.png" alt="Recall at 1% false positives per attack family for Fortress-XS, PIGuard, ProtectAI v2 and keyword rules" width="760">
+  <img src="https://raw.githubusercontent.com/gantrly/mobius-guard/main/docs/assets/fortress-recall.png" alt="Recall at 1% false positives per attack family for Fortress-XS, Fortress-Base, PIGuard, ProtectAI v2, Horizon guard-base and keyword rules" width="760">
 </p>
 
 ## Red-team a configuration

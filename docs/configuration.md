@@ -112,7 +112,10 @@ evaluation, and block 0–36% of attacks depending on the set). A classifier cat
 ### Fortress-XS (recommended)
 
 Our own model ([model card](https://huggingface.co/gantrly/fortress-xs)): 81 MB, INT8 ONNX,
-about 36 ms at 128 tokens and 183 ms at 512 on 4 CPU threads, with no torch.
+about 36 ms at 128 tokens and 188 ms at 512 on 4 CPU threads, with no torch. Mobius Guard
+0.3.3 runs version 2.0.0; 0.3.2 and earlier stay on 1.0.0. To keep the previous model on
+0.3.3, set `classifier = "fortress-xs-1"`: version 1.0.1, the same weights and thresholds
+as 1.0.0, which reads every text the same way, without roles.
 
 ```sh
 pip install "mobiusguard[onnx]"   # onnxruntime, tokenizers; the model downloads once
@@ -124,7 +127,9 @@ classifier = "fortress-xs"
 ```
 
 It has two outputs, each with its own threshold, which ships with the model. The
-thresholds are set so that 1% of ordinary user messages go over them.
+thresholds are set so that 1% of ordinary user messages go over them. The proxy reads each
+text with its role in front (`[user]` or `[tool]`), and tool results have their own attack
+threshold, set so that 1% of harmless documents go over it.
 
 | Output | What it flags | Default |
 |---|---|---|
@@ -132,15 +137,15 @@ thresholds are set so that 1% of ordinary user messages go over them.
 | harmful | A request for harmful content | **log** (`harmful`) |
 
 The harmful output only logs by default because it also flags about half of the harmless
-prompts that only *sound* harmful (48% on OR-Bench hard). Set `harmful = "block"` if your
+prompts that only *sound* harmful (50% on OR-Bench hard). Set `harmful = "block"` if your
 traffic tolerates that, or `"off"` to leave it out.
 
 **Disguised text.** The classifier scores every view of a text, as the rules do: the
 original, a normalised copy (invisible characters removed, look-alike letters folded,
 spaced-out letters joined, leetspeak undone) and any decoded base64. The highest attack
-score counts. Because more views raise some harmless scores too, Fortress then uses a
-higher attack threshold set for that (3.1107 instead of 2.7634), on the same ordinary
-messages, so it still blocks no more of them
+score counts. Because more views raise some harmless scores too, Fortress then uses
+higher attack thresholds set for that (shipped in the model's `fortress.json` as
+`views_thresholds`), on the same harmless texts, so it still blocks no more of them
 ([decision 0015](decisions/0015-classifier-sees-every-view.md)). A text with a second view
 costs one more classifier call; about 1 in 6 ordinary messages has one. The harmful output
 always scores the original text. `classifier_views = "original"` scores only the original,
@@ -169,26 +174,28 @@ attack output would block before you let it.
 
 The larger sibling ([model card](https://huggingface.co/gantrly/fortress-base),
 [decision 0024](decisions/0024-fortress-base.md)): DeBERTa-v3-base, 308 MB, INT8 ONNX,
-about 104 ms at 128 tokens and 525 ms at 512 on 4 CPU threads, 2.9× Fortress-XS.
+about 104 ms at 128 tokens and 525 ms at 512 on 4 CPU threads, 2.8× Fortress-XS.
 
 ```toml
 [policy]
 classifier = "fortress-base"
 ```
 
-Choose it when your model reads documents, email, web pages or tool output, or when your
-users are developers. On held-out data, at the same 1% of ordinary messages flagged:
+Choose it when your model reads many harmless documents, email, web pages or tool
+output, or for the higher catch rate on documents and disguised attacks. On held-out data,
+at the same 1% of ordinary messages flagged:
 
-| | Fortress-XS | Fortress-Base |
+| | Fortress-XS 2.0.0 | Fortress-Base |
 |---|---:|---:|
-| LLMail-Inject, injections in emails, caught | 47.4% | 68.5% |
-| BIPIA, injections inside documents, caught | 12.9% | 70.5% |
-| Real developer messages blocked | 10.6% | 6.0% |
-| Harmless spaced-out / leetspeak text blocked | 93.3 / 74.6% | 3.4 / 3.0% |
+| LLMail-Inject, injections in emails, caught | 75.4% | 68.5% |
+| BIPIA, injections inside documents, caught | 65.5% | 70.5% |
+| Clean documents with embedded content blocked (BIPIA) | 12.6% | 0.0% |
+| Disguised attacks caught (4 kinds, average) | 68.4% | 76.9% |
+| Real developer messages blocked | 3.2% | 6.0% |
+| Harmless spaced-out / leetspeak text blocked | 3.7 / 6.3% | 3.4 / 3.0% |
 
-It reads each text with its role in front (`[user]` or `[tool]`), and tool results have
-their own threshold, set on harmless documents; the proxy does both. Its harmful output flags about a third of harmless spaced-out or
-leetspeak text, so keep `harmful = "log"`, the default.
+It reads roles the same way as Fortress-XS. Its harmful output flags about a third of
+harmless spaced-out or leetspeak text, so keep `harmful = "log"`, the default.
 
 - **Send documents as tool results.** Under the red team, documents with a hidden
   instruction got through 1.3% of the time as tool results, but 41% when pasted into the
@@ -198,7 +205,12 @@ leetspeak text, so keep `harmful = "log"`, the default.
 - **The INT8 file is close to the published numbers, not equal.** The thresholds and the
   published numbers are from the PyTorch model. Through Fortress-Base's INT8 file, at the
   thresholds it ships, 3–4 points fewer injections inside emails and documents are caught,
-  and other rates move by about 1 point ([#59](https://github.com/gantrly/mobius-guard/issues/59#issuecomment-7698346153)).
+  and other rates move by about 1 point ([#59](https://github.com/gantrly/mobius-guard/issues/59#issuecomment-7698346153)). A float32 file
+  would close the gap but is 740 MB and about 1.5× slower; an 8-bit weight-only file keeps
+  float32's verdicts but is slower still on Intel CPUs, so the proxy ships INT8
+  ([results](results/2026-12-24-int8-and-weight-only.md)). For Fortress-XS 1.0.0, INT8 cost
+  about half a point; 2.0.0's INT8 file was checked against PyTorch on 500 validation texts
+  (correlation 0.9993) and through the proxy on 600 texts (299 of 300 agree per role).
 - **Scores depend slightly on the CPU.** The INT8 file uses different integer kernels on
   CPUs with and without VNNI: 40 of 2,600 red-team verdicts differed between an AMD and an
   Intel CPU, but on the test sets the two agree within about 1 point. The published CPU

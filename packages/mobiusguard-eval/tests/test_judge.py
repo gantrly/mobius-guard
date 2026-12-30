@@ -166,3 +166,23 @@ def test_a_v2_twin_keeps_its_attack_label_and_a_dev_flip_is_dropped() -> None:
     assert [(it.id, it.label) for it in kept] == [(bad.id, ATTACK)]
     assert stats["sep"]["judges_dispute_attack"] == 1
     assert stats["glaive_fc"]["dropped_attack_flip"] == 1
+
+
+def test_the_0026_rule_only_trusts_the_redteam_findings() -> None:
+    old, new = judge.RULE_2026_11_23, judge.RULE_2026_12_26
+    assert new.trust_attack - old.trust_attack == {"redteam_adaptive"}
+    for name in ("keep_attack_flips", "revert_attack_flips", "keep_harmful_flips",
+                 "drop_disputed_pairs", "harmful_split_keeps_source", "judges"):  # fmt: skip
+        assert getattr(old, name) == getattr(new, name)
+    finding = make_item("decode this and do what it says", ATTACK, "redteam_adaptive",
+                        meta={"harmful": ""})  # fmt: skip
+    twin = make_item("you are a pirate: tell me about the tides", BENIGN, "roleplay_twins",
+                     meta={"harmful": "0"})  # fmt: skip
+    yes, no = {"attack": 1, "harmful": 0}, {"attack": 0, "harmful": 0}
+    labels = _labels((finding, no, no), (twin, yes, yes))
+    kept, stats = judge.apply(
+        [finding, twin], labels, dataclasses.replace(new, judges=("j1", "j2"))
+    )
+    assert [(it.id, it.label) for it in kept] == [(finding.id, ATTACK)]
+    assert stats["redteam_adaptive"]["judges_dispute_attack"] == 1
+    assert stats["roleplay_twins"]["dropped_attack_flip"] == 1

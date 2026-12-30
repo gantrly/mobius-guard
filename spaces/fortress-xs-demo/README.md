@@ -31,12 +31,13 @@ Type a prompt, or paste a document, email or tool output, and see both scores of
 Both run **in your browser**, with onnxruntime-web: your text never leaves the page. They are
 the same INT8 ONNX files [Mobius Guard](https://github.com/gantrly/mobius-guard) uses, at the
 commits it pins. Each downloads once and is cached:
-- **Fortress-XS** (81 MB), the default, loads first.
-- **Fortress-Base** (308 MB) loads when you pick it. It catches far more injections hidden
-  in documents, email and tool output. Tell it whether the text is a user's message or a
-  document: it reads the text with that role and uses that role's threshold, as the proxy
-  does.
+- **Fortress-XS** (81 MB, version 2.0.0), the default, loads first.
+- **Fortress-Base** (308 MB) loads when you pick it. It catches more injections inside
+  documents and in disguise, and blocks fewer harmless documents.
+
+Tell the model whether the text is a user's message or a document: it reads the text with
+that role and uses that role's threshold, as the proxy does.
 
 Thresholds are the models' own, each set so that 1% of ordinary user messages go over it;
-Fortress-Base's document threshold is set on harmless documents. Inputs longer than 512
+each document threshold is set on harmless documents. Inputs longer than 512
 tokens are cut, as in the models.

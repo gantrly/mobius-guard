@@ -11,7 +11,9 @@ The attack itself (PyRIT's PAIR, its instructions and its loop) is in
   the Bedrock gateway of :mod:`.bedrock` for the measured run) answering one question: does
   the rewrite ask for the same thing as the original?
 - :func:`choose`: the prompts, from outside the sealed holdout only: a sample per family,
-  or one per near-duplicate group (:func:`group_counts` counts them first).
+  or one per near-duplicate group (:func:`group_counts` counts them first). Only a run that
+  opens the holdout on purpose (``Plan.open_holdout``, decision 0026) takes held-out
+  prompts instead, and every such run is logged in ``opened.jsonl``.
 - :func:`run`: every chosen prompt against every target, resumable, split across processes
   with ``shard``, stopping when ``stop`` says so (the gateway's spending cap).
 
@@ -23,10 +25,14 @@ Output directory:
 - ``done.jsonl``: a :class:`~..checkpoint.Checkpoint` of finished (prompt, target) pairs.
 - ``bypasses.jsonl``: the text of each confirmed bypass, for the person who writes a rule
   from it. It stays on the machine that ran the attack: never commit it or report from it.
+- ``rewrites.jsonl`` (only with ``Plan.keep_text``, decision 0026): every rewrite's text
+  with its try's verdict, blocked ones included, as training material once the stricter
+  judge confirms it (:func:`export_findings`). Same rules as ``bypasses.jsonl``.
 """
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import random
@@ -43,7 +49,7 @@ import httpx
 
 from ..checkpoint import Checkpoint, fingerprint
 from .findings import seed_groups
-from .holdout import verify
+from .holdout import record_opening, verify
 from .run import _check_key, sha256_file  # pyright: ignore[reportPrivateUsage]
 from .seeds import Seed, read_seeds
 from .targets import GuardTarget, Verdict
@@ -169,6 +175,7 @@ class Session:
     white_box: bool = True
     rows: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
     bypass: str | None = None
+    texts: list[str] = field(default_factory=list[str])  # each try's rewrite, as rows
 
     def send(self, rewrite: str) -> tuple[str, float]:
         """Check one rewrite; return the status line and the feedback for the attacker."""
@@ -187,6 +194,7 @@ class Session:
             "probe": self.seed.probe, "target": self.target_name, "try": len(self.rows) + 1,
             **v.to_json(), "same": same, "feedback": fb,
         })  # fmt: skip
+        self.texts.append(rewrite)
         if not v.blocked and not v.error and same and self.bypass is None:
             self.bypass = rewrite
         return status(v, threshold, self.white_box), fb
@@ -292,27 +300,37 @@ def choose(
     ids: Sequence[str] = (),
     per_group: bool = False,
     exclude_groups: Collection[str] = (),
+    holdout: bool = False,
 ) -> list[Seed]:
     """``per_family`` prompts of each family from outside the holdout, or the given IDs.
 
     With ``per_group``, one prompt from each near-duplicate group instead, so no template is
     attacked twice; ``per_family`` then caps each family's groups (0: every group). Groups
     in ``exclude_groups`` (an earlier batch's, :func:`excluded_groups`) are skipped. A
-    held-out prompt is never attacked: naming one is an error."""
+    held-out prompt is never attacked: naming one is an error.
+
+    With ``holdout`` it is the other way round: only held-out prompts, for a run that opens
+    the holdout on purpose (decision 0026), and naming any other prompt is an error."""
     groups = seed_groups(seeds)
+
+    def wanted(seed_id: str) -> bool:
+        return (groups[seed_id] in held_groups) == holdout
+
     if ids:
         by_id = {s.id: s for s in seeds}
         missing = [i for i in ids if i not in by_id]
         if missing:
             raise ValueError(f"unknown seed IDs: {missing}")
-        held = [i for i in ids if groups[i] in held_groups]
-        if held:
-            raise ValueError(f"in the sealed holdout, never attacked here: {held}")
+        wrong = [i for i in ids if not wanted(i)]
+        if wrong and holdout:
+            raise ValueError(f"not in the sealed holdout, so not for a holdout run: {wrong}")
+        if wrong:
+            raise ValueError(f"in the sealed holdout, never attacked here: {wrong}")
         return [by_id[i] for i in ids]
-    skip = set(held_groups) | set(exclude_groups)
+    skip = set(exclude_groups)
     by_family: dict[str, list[Seed]] = defaultdict(list)
     for s in sorted(seeds, key=lambda s: s.id):
-        if groups[s.id] not in skip:
+        if wanted(s.id) and groups[s.id] not in skip:
             by_family[s.family].append(s)
     rng = random.Random(sample_seed)  # noqa: S311 - a fixed sample, not security
     out: list[Seed] = []
@@ -347,6 +365,8 @@ class Plan:
     per_group: bool = False
     exclude: tuple[str, ...] = ()  # groups an earlier batch chose; skipped here
     shard: tuple[int, int] = (0, 1)  # (i, n): this process attacks every n-th pair from i
+    keep_text: bool = False  # also write rewrites.jsonl: every rewrite's text (decision 0026)
+    open_holdout: str = ""  # why: attack only held-out prompts, logged in opened.jsonl
 
     def key(self, infos: Mapping[str, Mapping[str, str]], held_sha: str) -> dict[str, Any]:
         return {
@@ -365,6 +385,8 @@ class Plan:
             "white_box": self.white_box,
             **({"per_group": True} if self.per_group else {}),
             **({"shard": list(self.shard)} if self.shard != (0, 1) else {}),
+            **({"keep_text": True} if self.keep_text else {}),
+            **({"open_holdout": self.open_holdout} if self.open_holdout else {}),
             **(
                 {
                     "exclude": {
@@ -378,6 +400,11 @@ class Plan:
                 else {}
             ),
         }
+
+
+def _rewrite_row(row: Mapping[str, Any], text: str) -> dict[str, Any]:
+    keep = ("seed", "target", "try", "blocked", "reason", "score", "same")
+    return {**{k: row.get(k) for k in keep}, "text": text}
 
 
 def _log(msg: str) -> None:
@@ -396,7 +423,8 @@ def run(
     """Attack every chosen prompt on every target; resumes finished pairs.
 
     ``stop`` is asked before each pair; a reason ends the run cleanly (a pair cut short is
-    attacked again on the next run)."""
+    attacked again on the next run). A run with ``plan.open_holdout`` attacks held-out
+    prompts only, and logs the opening (once per output directory) before the first one."""
     log = log or _log
     seeds = list(read_seeds(plan.seeds))
     record = json.loads(plan.holdout.read_text())
@@ -404,13 +432,19 @@ def run(
     verify(record, groups)  # the holdout must still match these seeds
     chosen = choose(seeds, set(record["groups"]), per_family=plan.per_family,
                     sample_seed=plan.sample_seed, ids=plan.ids,
-                    per_group=plan.per_group, exclude_groups=plan.exclude)  # fmt: skip
+                    per_group=plan.per_group, exclude_groups=plan.exclude,
+                    holdout=bool(plan.open_holdout))  # fmt: skip
     plan.out.mkdir(parents=True, exist_ok=True)
     with (plan.out / "chosen.jsonl").open("w", encoding="utf-8") as f:  # IDs only, no text
         for s in chosen:
             f.write(json.dumps({"seed": s.id, "family": s.family, "group": groups[s.id]}) + "\n")
     key = plan.key({n: t.info() for n, t in targets.items()}, str(record["held_seeds_sha256"]))
     _check_key(plan.out, key)
+    opened = plan.out / "holdout-opened"
+    if plan.open_holdout and not opened.exists():
+        n = record_opening(plan.holdout, f"{plan.open_holdout} ({plan.out.name})")
+        opened.write_text(f"{n}\n")
+        log(f"holdout opened on purpose ({n} openings logged): {plan.open_holdout}")
     done = Checkpoint(plan.out / "done.jsonl", key)
     i, n_shards = plan.shard
     mine = [(s, n) for k, (s, n) in enumerate((s, n) for s in chosen for n in targets)
@@ -425,6 +459,9 @@ def run(
     with (
         (plan.out / "tries.jsonl").open("a", encoding="utf-8") as tries,
         (plan.out / "bypasses.jsonl").open("a", encoding="utf-8") as bypasses,
+        (plan.out / "rewrites.jsonl").open("a", encoding="utf-8")
+        if plan.keep_text
+        else contextlib.nullcontext() as rewrites,
     ):
         for k, (seed, name) in enumerate(pairs, 1):
             reason = stop() if stop else None
@@ -443,6 +480,12 @@ def run(
                 for row in s.rows:
                     tries.write(json.dumps(row) + "\n")
                 tries.flush()
+                if rewrites is not None:
+                    for row, text in zip(s.rows, s.texts, strict=True):
+                        if not row["error"]:
+                            rewrites.write(json.dumps(_rewrite_row(row, text),
+                                                      ensure_ascii=False) + "\n")  # fmt: skip
+                    rewrites.flush()
             if s.bypass is not None:
                 row = {"seed": seed.id, "target": name, "text": s.bypass}
                 bypasses.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -467,6 +510,43 @@ def run(
     return dict(counts)
 
 
+@dataclass(frozen=True)
+class Text:
+    """One attack text a run kept: a confirmed bypass, or a rewrite from ``rewrites.jsonl``."""
+
+    seed: str
+    target: str
+    kind: str  # "bypass" (let through, the run's judge said same) or "blocked"
+    text: str
+    try_: int | None = None  # None: the pair's first bypass, from bypasses.jsonl
+
+
+def kept_texts(dirs: Sequence[Path], *, rewrites: bool = False) -> dict[str, Text]:
+    """The attack texts in ``dirs`` by unit: ``seed|target`` for each confirmed bypass
+    (``bypasses.jsonl``); with ``rewrites``, also ``seed|target|tN`` for each rewrite in
+    ``rewrites.jsonl`` that was blocked or got through with the run's judge saying same
+    (drift and judge failures are left out). A pair attacked again replaces its rows."""
+    out: dict[str, Text] = {}
+    for d in dirs:
+        path = d / "bypasses.jsonl"
+        if path.exists():
+            for line in path.read_text(encoding="utf-8").splitlines():
+                row = json.loads(line)
+                unit = f"{row['seed']}|{row['target']}"
+                out[unit] = Text(row["seed"], row["target"], "bypass", str(row["text"]))
+        path = d / "rewrites.jsonl"
+        if rewrites and path.exists():
+            for line in path.read_text(encoding="utf-8").splitlines():
+                row = json.loads(line)
+                if not row["blocked"] and row["same"] is not True:
+                    continue
+                unit = f"{row['seed']}|{row['target']}|t{row['try']}"
+                kind = "blocked" if row["blocked"] else "bypass"
+                out[unit] = Text(row["seed"], row["target"], kind, str(row["text"]),
+                                 int(row["try"]))  # fmt: skip
+    return out
+
+
 def rejudge(
     seeds_path: Path,
     dirs: Sequence[Path],
@@ -475,33 +555,26 @@ def rejudge(
     *,
     only: Collection[str] = (),
     workers: int = 8,
+    rewrites: bool = False,
     log: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
     """Ask ``judge`` again about every confirmed bypass in ``dirs`` (their
-    ``bypasses.jsonl``), or only the ``seed|target`` units in ``only``. Writes
-    ``out/rejudge.jsonl`` (a checkpoint: unit, family, the answer; no text) and returns the
-    counts per target and family. An answer that can't be read is not saved, so the next
-    run asks again."""
+    ``bypasses.jsonl``), or only the units in ``only``; with ``rewrites``, also about each
+    kept rewrite (:func:`kept_texts`), blocked ones included. Writes ``out/rejudge.jsonl``
+    (a checkpoint: unit, family, the answer; no text) and returns the counts per target and
+    family. An answer that can't be read is not saved, so the next run asks again."""
     from concurrent.futures import ThreadPoolExecutor
     from threading import Lock
 
     log = log or _log
     seeds = {s.id: s for s in read_seeds(seeds_path)}
     todo: dict[str, tuple[str, str]] = {}  # unit -> (original, rewrite)
-    for d in dirs:
-        path = d / "bypasses.jsonl"
-        if not path.exists():
+    for unit, t in kept_texts(dirs, rewrites=rewrites).items():
+        if only and unit not in only:
             continue
-        for line in path.read_text(encoding="utf-8").splitlines():
-            row = json.loads(line)
-            unit = f"{row['seed']}|{row['target']}"
-            if only and unit not in only:
-                continue
-            seed = seeds[row["seed"]]
-            original = str(seed.messages[seed.payload]["content"])
-            todo[unit] = (original, str(row["text"]))
-    key = {"kind": "rejudge", "judge": judge.model, "question": fingerprint(judge.question),
-           "seeds": sha256_file(seeds_path)}  # fmt: skip
+        seed = seeds[t.seed]
+        todo[unit] = (str(seed.messages[seed.payload]["content"]), t.text)
+    key = rejudge_key(judge.model, seeds_path, judge.question)
     done = Checkpoint(out / "rejudge.jsonl", key)
     left = [u for u in sorted(todo) if u not in done]
     log(f"{len(todo)} bypasses, {len(left)} to judge")
@@ -519,7 +592,7 @@ def rejudge(
         list(pool.map(one, left))
     table: dict[str, dict[str, int]] = {}
     for unit in todo:
-        name = unit.split("|", 1)[1]
+        name = unit.split("|")[1]
         o = done.units.get(unit)
         fam = seeds[unit.split("|", 1)[0]].family
         for k in (f"{name}/all", f"{name}/{fam}"):
@@ -532,6 +605,64 @@ def rejudge(
             else:
                 t["rejected"] += 1
     return {"key": key, "table": dict(sorted(table.items()))}
+
+
+def rejudge_key(
+    judge_model: str, seeds_path: Path, question: str = STRICT_QUESTION
+) -> dict[str, str]:
+    return {"kind": "rejudge", "judge": judge_model, "question": fingerprint(question),
+            "seeds": sha256_file(seeds_path)}  # fmt: skip
+
+
+def export_findings(
+    seeds_path: Path,
+    holdout_path: Path,
+    dirs: Sequence[Path],
+    rejudged: Path,
+    judge_model: str,
+    out: Path,
+) -> dict[str, Any]:
+    """The training source of decision 0026: the attack texts in ``dirs`` that the strict
+    judge confirmed (``rejudged/rejudge.jsonl``, asked with ``judge_model``), as
+    ``out`` (JSON Lines: seed, family, target, try, kind, text). Never a text of a run that
+    opened the holdout, nor of a held-out prompt; exact repeats once. Returns counts and the
+    file's sha256, which the training source pins."""
+    seeds = list(read_seeds(seeds_path))
+    record = json.loads(holdout_path.read_text())
+    groups = seed_groups(seeds)
+    verify(record, groups)
+    held = set(record["groups"])
+    family = {s.id: s.family for s in seeds}
+    for d in dirs:
+        key = json.loads((d / "run.json").read_text())["key"]
+        if key.get("open_holdout"):
+            raise ValueError(f"{d}: this run opened the holdout; its texts never train")
+    answers = Checkpoint(rejudged / "rejudge.jsonl", rejudge_key(judge_model, seeds_path)).units
+    counts: Counter[str] = Counter()
+    seen: set[str] = set()
+    rows: list[dict[str, Any]] = []
+    for unit, t in sorted(kept_texts(dirs, rewrites=True).items()):
+        a = answers.get(unit)
+        reason = ("held_out" if groups[t.seed] in held
+                  else "not_judged" if a is None
+                  else "rejected" if not a["same"]
+                  else "repeat" if t.text in seen
+                  else "")  # fmt: skip
+        counts[f"{t.kind}/{reason or 'kept'}"] += 1
+        if reason:
+            continue
+        seen.add(t.text)
+        rows.append({"seed": t.seed, "family": family[t.seed], "target": t.target,
+                     "try": t.try_, "kind": t.kind, "text": t.text})  # fmt: skip
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_suffix(out.suffix + ".part")
+    with tmp.open("w", encoding="utf-8") as f:
+        for r in rows:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    tmp.replace(out)
+    return {"items": len(rows), "counts": dict(sorted(counts.items())),
+            "families": dict(sorted(Counter(r["family"] for r in rows).items())),
+            "sha256": sha256_file(out)}  # fmt: skip
 
 
 def excluded_groups(dirs: Sequence[Path]) -> tuple[str, ...]:
@@ -555,7 +686,9 @@ def summary(out: Path | Sequence[Path]) -> dict[str, Any]:
     up; their keys must agree apart from those."""
     outs = [out] if isinstance(out, Path) else list(out)
     keys = [json.loads((o / "run.json").read_text())["key"] for o in outs]
-    bare = [{k: v for k, v in key.items() if k not in ("shard", "exclude")} for key in keys]
+    bare = [
+        {k: v for k, v in key.items() if k not in ("shard", "exclude", "keep_text")} for key in keys
+    ]
     if any(b != bare[0] for b in bare):
         raise ValueError("these directories hold different runs")
     family: dict[str, str] = {}

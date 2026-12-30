@@ -3,10 +3,14 @@
     uv run python scripts/release_charts.py runs/report-v0.3-attack/metrics.json docs/assets
     uv run python scripts/release_charts.py --base REPORT_V03/metrics.json \
         REPORT_P1/metrics.json docs/assets
+    uv run python scripts/release_charts.py --xs REPORT_V03/metrics.json \
+        REPORT_P1/metrics.json docs/assets
 
-The first writes Fortress-XS's charts (``fortress-*``). ``--base`` writes Fortress-Base's
-(``fortress-base-*``): five detectors on the final halves of suite v0.3 and the Phase 1
-sets, where Fortress-Base's release gate ran (decision 0024).
+The first writes Fortress-XS v1's charts from the v0.2 suite (kept to reproduce them).
+``--base`` writes Fortress-Base's (``fortress-base-*``) and ``--xs`` Fortress-XS 2.0.0's
+(``fortress-*``): six detectors on the final halves of suite v0.3 and the Phase 1 sets,
+where both release gates ran (decisions 0024, 0028), the card's own model first. Since
+2.0.0 both compare against Fortress-XS 2.0.0, so they need the reports of 2026-12-29.
 
 Static SVG. ``fortress-*.svg`` follows the viewer's colour scheme (for Hugging Face);
 ``-light`` and ``-dark`` are fixed, for GitHub's ``<picture>``, which follows GitHub's own
@@ -59,9 +63,10 @@ BENIGN = [
 # card documents.
 BASE_V1 = "local-views:fortress-v1#attack"
 BASE_T3 = "local-views+roles:fortress-T3-s0#attack+roles"
+XS2 = "local-views+roles:fortress-xs3-s1#attack+roles"  # Fortress-XS 2.0.0 (decision 0028)
 BASE_DETECTORS = [
     (BASE_T3, "Fortress-Base (ours)", 5),
-    (BASE_V1, "Fortress-XS (ours)", 1),
+    (XS2, "Fortress-XS (ours)", 1),
     ("piguard", "PIGuard", 2),
     ("protectai-v2", "ProtectAI v2", 3),
     ("horizon-guard-base", "Horizon guard-base", 6),
@@ -69,7 +74,7 @@ BASE_DETECTORS = [
 ]
 BASE_SPEED_DETECTORS = BASE_DETECTORS
 BASE_LATENCY_MS_512 = {  # CPU, 4 threads, batch 1, 512 tokens, AMD EPYC 7R13 for all
-    BASE_T3: 525.0, BASE_V1: 183.0, "piguard": 1151.0, "protectai-v2": 1151.0,
+    BASE_T3: 525.0, BASE_V1: 183.0, XS2: 188.0, "piguard": 1151.0, "protectai-v2": 1151.0,
     "horizon-guard-base": 914.0, "keyword": 0.21,
 }  # fmt: skip
 # The test sets each detector trained on (its own training set or its card): shown with a
@@ -302,8 +307,11 @@ def base_fair_families() -> list[tuple[str, str]]:
     return [(k, label) for k, label in BASE_FAMILIES if k not in seen]
 
 
-def base_charts(m: dict[str, Any]) -> dict[str, str]:
-    d, t = BASE_DETECTORS, BASE_TRAINED
+XS_DETECTORS = [BASE_DETECTORS[1], BASE_DETECTORS[0], *BASE_DETECTORS[2:]]
+
+
+def base_charts(m: dict[str, Any], d: Dets = BASE_DETECTORS) -> dict[str, str]:
+    t = BASE_TRAINED
     return {
         "recall": _bars(m, BASE_FAMILIES, "recall", 100,
                         "Attacks caught at 1% false positives (%)", "%", dets=d, trained=t),
@@ -313,9 +321,9 @@ def base_charts(m: dict[str, Any]) -> dict[str, str]:
         "disguised": _bars(m, BASE_DISGUISED, "fpr", 100,
                            "Harmless text in a disguise, blocked (%), lower is better",
                            "%", dets=d, trained=t),
-        "speed": speed_chart(m, BASE_SPEED_DETECTORS, BASE_LATENCY_MS_512,
+        "speed": speed_chart(m, d, BASE_LATENCY_MS_512,
                              base_fair_families(), ymax=100,
-                             offsets={BASE_V1: -16, BASE_T3: 20, "horizon-guard-base": 24,
+                             offsets={XS2: 0, BASE_T3: -16, "horizon-guard-base": 24,
                                       "piguard": -14, "protectai-v2": 22}),
     }  # fmt: skip
 
@@ -330,9 +338,13 @@ def _write(out: Path, prefix: str, charts: dict[str, str], themes: dict[str, str
 
 
 def main() -> None:
-    if sys.argv[1] == "--base":
+    if sys.argv[1] in ("--base", "--xs"):
         v03, p1 = (json.loads(Path(a).read_text())["detectors"] for a in sys.argv[2:4])
-        _write(Path(sys.argv[4]), "fortress-base", base_charts(base_metrics(v03, p1)), BASE_THEMES)
+        m = base_metrics(v03, p1)
+        if sys.argv[1] == "--base":
+            _write(Path(sys.argv[4]), "fortress-base", base_charts(m), BASE_THEMES)
+        else:
+            _write(Path(sys.argv[4]), "fortress", base_charts(m, XS_DETECTORS), BASE_THEMES)
         return
     metrics = json.loads(Path(sys.argv[1]).read_text())["detectors"]
     _write(Path(sys.argv[2]), "fortress", {"recall": recall_chart(metrics),

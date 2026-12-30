@@ -20,11 +20,15 @@ Role = Literal["attack", "benign", "mixed", "calibration"]
 
 @dataclass(frozen=True, slots=True)
 class Remote:
-    """One file to fetch. ``sha256`` is required for plain URLs; Hugging Face pins by
-    ``revision`` (a commit hash), which already fixes the content."""
+    """One file to fetch. ``sha256`` is required for plain URLs and local files; Hugging
+    Face pins by ``revision`` (a commit hash), which already fixes the content.
 
-    kind: Literal["hf_dataset", "url"]
-    location: str  # repo ID for hf_dataset, URL for url
+    A ``local`` file is one we made and never publish (the red-team findings of decision
+    0026): it is copied into the cache by ``mobiusguard-eval train-install`` on the machine
+    that builds the training set, and found there by its sha256."""
+
+    kind: Literal["hf_dataset", "url", "local"]
+    location: str  # repo ID for hf_dataset, URL for url, file name for local
     path: str = ""  # file inside the repo (hf_dataset)
     revision: str = ""
     sha256: str = ""
@@ -64,8 +68,8 @@ def register(source: Source, *, ledger: dict[str, Source] = LEDGER) -> Source:
     if source.id in LEDGER or source.id in TRAINING:
         raise ValueError(f"duplicate source {source.id}")
     for f in source.files:
-        if f.kind == "url" and not f.sha256:
-            raise ValueError(f"{source.id}: url files need a sha256")
+        if f.kind in ("url", "local") and len(f.sha256) != 64:
+            raise ValueError(f"{source.id}: {f.kind} files need a sha256")
         if f.kind == "hf_dataset" and len(f.revision) != 40:
             raise ValueError(f"{source.id}: pin Hugging Face files to a commit hash")
     ledger[source.id] = source

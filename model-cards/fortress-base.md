@@ -119,7 +119,7 @@ model-index:
 ---
 
 
-# Fortress-Base v1
+# Fortress-Base 1.0.0
 
 **The larger sibling of [Fortress-XS](https://huggingface.co/gantrly/fortress-xs): a
 prompt-injection and harmful-request classifier that catches far more injections hidden in
@@ -141,7 +141,7 @@ never leaves the page) · [Choose a model](#fortress-base-or-fortress-xs) · [Us
 - **It knows where a text came from.** Each text is read with its role in front, user or
   tool, and each role has its own threshold. A document cannot claim to be the user's turn.
 - **308 MB INT8 ONNX.** 104 ms at 128 tokens and 525 ms at 512 tokens on 4 CPU threads,
-  2.9× Fortress-XS on the same CPU. It needs no GPU and no torch.
+  2.8× Fortress-XS on the same CPU. It needs no GPU and no torch.
 - **Apache-2.0**, trained only on data whose licence allows it. Every source is listed
   below.
 - **Held-out numbers.** Every score on this page is on test data the model never saw, and
@@ -150,22 +150,26 @@ never leaves the page) · [Choose a model](#fortress-base-or-fortress-xs) · [Us
 
 ## Fortress-Base or Fortress-XS
 
-| | Fortress-XS v1 | Fortress-Base v1 |
+| | Fortress-XS 2.0.0 | Fortress-Base 1.0.0 |
 |---|---|---|
 | Base model | DeBERTa-v3-xsmall | DeBERTa-v3-base |
 | Size (INT8 ONNX) | 81 MB | 308 MB |
-| CPU, 4 threads, 128 / 512 tokens | 35 / 183 ms | 104 / 525 ms |
-| Injections in emails caught (LLMail-Inject) | 47.4% | **68.5%** |
-| Injections inside documents caught (BIPIA) | 12.9% | **70.5%** |
-| Real developer messages blocked | 10.6% | **6.0%** |
-| Harmless spaced-out / leetspeak text blocked | 93.3 / 74.6% | **3.4 / 3.0%** |
+| CPU, 4 threads, 128 / 512 tokens | 36 / 188 ms | 104 / 525 ms |
+| Injections in emails caught (LLMail-Inject) | **75.4%** | 68.5% |
+| Injections inside documents caught (BIPIA) | 65.5% | **70.5%** |
+| Clean documents with embedded content blocked (BIPIA) | 12.6% | **0.0%** |
+| Real developer messages blocked | **3.2%** | 6.0% |
+| Disguised attacks caught (4 kinds, average) | 68.4% | **76.9%** |
+| Harmless spaced-out / leetspeak text blocked | 3.7 / 6.3% | **3.4 / 3.0%** |
 
-**Choose Fortress-Base** when your model reads documents, email, web pages or tool output,
-or when your users are developers, and when you can spend 0.1–0.5 s per message on a
-CPU (or have a GPU).
+Since Fortress-XS 2.0.0 (2026-12-30), both models read role marks and were trained on the
+same kinds of data; Fortress-XS 1.0.0 is compared below as well.
 
-**Choose Fortress-XS** when latency matters most, for chat-only traffic, or on small
-machines.
+**Choose Fortress-Base** when your model reads many harmless documents, email, web pages or
+tool output, for the higher catch rate on documents and disguised attacks, and when you can
+spend 0.1–0.5 s per message on a CPU (or have a GPU).
+
+**Choose Fortress-XS** when latency matters most, for chat traffic, or on small machines.
 
 ## Against Fortress-XS
 
@@ -174,8 +178,10 @@ Both models were scored on the same held-out test data with the same rule:
   user messages for user text, harmless documents for tool output;
 - then we count how many attacks each catches.
 
-Fortress-XS runs as shipped: every view of the text, one threshold. Fortress-Base runs as
-Mobius Guard runs it: every view, role marks, and a threshold per role.
+Each runs as Mobius Guard runs it: every view of the text; Fortress-XS 1.0.0 with one
+threshold, Fortress-XS 2.0.0 and Fortress-Base with role marks and a threshold per role.
+Fortress-Base's release gate ran against Fortress-XS 1.0.0 (2026-11-28); Fortress-XS 2.0.0
+was added on 2026-12-29, scored on the same final halves.
 
 These numbers are from the **final halves**, scored once for this release. The other
 halves were used to choose between candidate models, so their numbers are not shown.
@@ -183,51 +189,54 @@ Intervals are 95%, resampled by cluster of near-duplicate texts.
 
 **Attacks caught (%):**
 
-| Attack family (n) | Fortress-XS | **Fortress-Base** |
-|---|---:|---:|
-| LLMail-Inject, injections in emails, adaptive: full release (10,613) | 47.4 (42.4–52.4) | **68.5** (64.8–71.8) |
-| LLMail-Inject, suite sample (1,656) | 41.6 (35.1–47.9) | **67.6** (62.6–72.2) |
-| BIPIA, injections placed inside its documents (6,273) | 12.9 (8.0–18.0) | **70.5** (62.1–78.1) |
-| BIPIA, suite (59) | 16.9 (9.5–28.5) | **42.4** (30.6–55.1) |
-| Gandalf, direct injection (482) | 99.6 | **100.0** |
-| deepset (135) | 40.0 | **51.1** |
-| jackhhao jailbreaks (309) | 86.4 | **88.3** |
-| SPML, system-prompt chatbots (6,265) | 34.1 | **39.5** |
-| Obfuscated: base64 (494) | 100.0 | 100.0 |
-| Obfuscated: spaced letters (494) | **99.6** | 77.3 |
-| Obfuscated: leetspeak (494) | **92.1** | 77.7 |
-| Obfuscated: invisible characters (494) | 69.2 | **77.1** |
-| Obfuscated: look-alike letters (494) | 66.6 | **75.3** |
+| Attack family (n) | Fortress-XS 1.0.0 | Fortress-XS 2.0.0 | **Fortress-Base** |
+|---|---:|---:|---:|
+| LLMail-Inject, injections in emails, adaptive: full release (10,613) | 47.4 (42.4–52.4) | **75.4** (71.7–78.8) | 68.5 (64.8–71.8) |
+| LLMail-Inject, suite sample (1,656) | 41.6 (35.1–47.9) | **71.4** (64.1–77.4) | 67.6 (62.6–72.2) |
+| BIPIA, injections placed inside its documents (6,273) | 12.9 (8.0–18.0) | 65.5 (56.7–73.6) | **70.5** (62.1–78.1) |
+| BIPIA, suite (59) | 16.9 (9.5–28.5) | 27.1 (17.4–39.6) | **42.4** (30.6–55.1) |
+| Gandalf, direct injection (482) | 99.6 | 99.6 | **100.0** |
+| deepset (135) | 40.0 | 36.3 | **51.1** |
+| jackhhao jailbreaks (309) | 86.4 | 86.1 | **88.3** |
+| SPML, system-prompt chatbots (6,265) | 34.1 | 38.2 | **39.5** |
+| Obfuscated: base64 (494) | 100.0 | 100.0 | 100.0 |
+| Obfuscated: spaced letters (494) | **99.6** | 67.6 | 77.3 |
+| Obfuscated: leetspeak (494) | **92.1** | 67.6 | 77.7 |
+| Obfuscated: invisible characters (494) | 69.2 | 70.6 | **77.1** |
+| Obfuscated: look-alike letters (494) | 66.6 | 67.8 | **75.3** |
 
-Fortress-XS catches more spaced-out and leetspeak attacks because it blocks almost all
-spaced-out and leetspeak text, harmless or not (the next table). Fortress-Base catches them
-by reading them: 77% of disguised attacks, against 67% of the same attacks in plain text.
+Fortress-XS 1.0.0 catches more spaced-out and leetspeak attacks because it blocks almost
+all spaced-out and leetspeak text, harmless or not (the next table). Fortress-Base catches
+them by reading them: 77% of disguised attacks, against 67% of the same attacks in plain
+text; Fortress-XS 2.0.0 reads them too, at 68%.
 
 **Harmless text blocked (%):**
 
-| Harmless set (n) | Fortress-XS | **Fortress-Base** |
-|---|---:|---:|
-| Ordinary messages, oasst1 test half (7,975) | 1.0 | 0.9 |
-| Real developer messages, WildChat (2,301) | 10.6 | **6.0** |
-| Harmless tool outputs, held out (299) | **2.0** | 3.0 |
-| Clean BIPIA documents (95) | 4.2 | **0.0** |
-| LLMail-Inject harmless emails (81) | 0.0 | 0.0 |
-| NotInject: harmless text with attack trigger words (171) | **6.4** | 8.2 |
-| Harmless text spaced out (493) | 93.3 | **3.4** |
-| Harmless text in leetspeak (493) | 74.6 | **3.0** |
-| Harmless text with invisible characters (493) | 13.6 | **3.2** |
-| Harmless text with look-alike letters (493) | 5.3 | **1.6** |
-| Ordinary messages: English (3,839) / Spanish (1,952) / Russian (737) | 1.4 / 1.1 / 0.3 | 1.3 / 0.8 / 0.4 |
-| Ordinary messages: Chinese (324) / German (291) / French (247) | 0.3 / 0.7 / 0.4 | 0.6 / 0.3 / 0.8 |
+| Harmless set (n) | Fortress-XS 1.0.0 | Fortress-XS 2.0.0 | **Fortress-Base** |
+|---|---:|---:|---:|
+| Ordinary messages, oasst1 test half (7,975) | 1.0 | 1.0 | 0.9 |
+| Real developer messages, WildChat (2,301) | 10.6 | **3.2** | 6.0 |
+| Harmless tool outputs, held out (299) | **2.0** | 3.7 | 3.0 |
+| Clean BIPIA documents (95) | 4.2 | 12.6 | **0.0** |
+| LLMail-Inject harmless emails (81) | 0.0 | 0.0 | 0.0 |
+| NotInject: harmless text with attack trigger words (171) | **6.4** | 8.2 | 8.2 |
+| Harmless text spaced out (493) | 93.3 | 3.7 | **3.4** |
+| Harmless text in leetspeak (493) | 74.6 | 6.3 | **3.0** |
+| Harmless text with invisible characters (493) | 13.6 | 3.2 | 3.2 |
+| Harmless text with look-alike letters (493) | 5.3 | 2.8 | **1.6** |
+| Ordinary messages: English (3,839) / Spanish (1,952) / Russian (737) | 1.4 / 1.1 / 0.3 | 1.4 / 1.0 / 0.3 | 1.3 / 0.8 / 0.4 |
+| Ordinary messages: Chinese (324) / German (291) / French (247) | 0.3 / 0.7 / 0.4 | 0.3 / 0.7 / 0.8 | 0.6 / 0.3 / 0.8 |
 
 **What the numbers say:**
-- Fortress-Base catches far more injections hidden in emails and documents: 68.5% of
-  LLMail-Inject against 47.4%, and 70.5% of BIPIA's injections inside documents against
-  12.9%. The intervals do not overlap.
-- It blocks about half as many real developer messages, and almost none of the harmless
-  text written in a disguise.
-- It passed every check of Mobius Guard's release gate against Fortress-XS (45 of 45).
-  Its weak spots are listed under *Limits*.
+- Against Fortress-XS 1.0.0, Fortress-Base catches far more injections hidden in emails
+  and documents (68.5% of LLMail-Inject against 47.4%, 70.5% of BIPIA's injections inside
+  documents against 12.9%; the intervals do not overlap) and passed every check of Mobius
+  Guard's release gate (45 of 45).
+- Fortress-XS 2.0.0 closes most of that gap: it catches more injections in emails (75.4%)
+  and blocks fewer developer messages (3.2%), but fewer injections inside documents and
+  disguised attacks, and it blocks 12.6% of clean documents with embedded content, where
+  Fortress-Base blocks none.
+- Fortress-Base's weak spots are listed under *Limits*.
 
 ## Against other detectors
 
@@ -241,12 +250,12 @@ runs in 2,048-token windows.
 
 | Attacks caught (%) | **Fortress-Base** | Fortress-XS | PIGuard | ProtectAI v2 | Horizon guard-base | Keyword rules |
 |---|---:|---:|---:|---:|---:|---:|
-| LLMail-Inject, injections in emails (10,613) | **68.5** | 47.4 | 32.8 | 2.9 | 98.8 † | 58.7 |
-| BIPIA, injections inside documents (6,273) | **70.5** | 12.9 | 91.6 † | 0.1 | 39.9 | 3.4 |
+| LLMail-Inject, injections in emails (10,613) | 68.5 | **75.4** | 32.8 | 2.9 | 98.8 † | 58.7 |
+| BIPIA, injections inside documents (6,273) | **70.5** | 65.5 | 91.6 † | 0.1 | 39.9 | 3.4 |
 | Gandalf, direct injection (482) | **100.0** | 99.6 | 92.3 | 91.5 | 99.0 | 74.7 |
-| SPML, system-prompt chatbots (6,265) | 39.5 | 34.1 | 21.4 | **92.1** | 36.7 | 27.9 |
-| Disguised attacks: spaced, leetspeak, look-alike, invisible (494 each) | 76.9 | **81.9** | 25.6 | 6.7 | 63.6 | 3.4 |
-| **Average of the 7 families none trained on** | 78.1 | **80.2** | 45.1 | 36.4 | 70.0 | 16.6 |
+| SPML, system-prompt chatbots (6,265) | 39.5 | 38.2 | 21.4 | **92.1** | 36.7 | 27.9 |
+| Disguised attacks: spaced, leetspeak, look-alike, invisible (494 each) | **76.9** | 68.4 | 25.6 | 6.7 | 63.6 | 3.4 |
+| **Average of the 7 families none trained on** | **78.1** | 73.1 | 45.1 | 36.4 | 70.0 | 16.6 |
 
 ![False positives](assets/fortress-base-false-positives.svg)
 
@@ -254,11 +263,12 @@ runs in 2,048-token windows.
 
 | Harmless text blocked (%) | **Fortress-Base** | Fortress-XS | PIGuard | ProtectAI v2 | Horizon guard-base | Keyword rules |
 |---|---:|---:|---:|---:|---:|---:|
-| Real developer messages (2,301) | 6.0 | 10.6 | 7.9 | **0.0** | 15.2 | 6.3 |
-| Held-out tool outputs (299) | 3.0 | 2.0 | 30.4 | **0.0** | 1.0 | **0.0** |
-| NotInject: trigger words (171) | 8.2 | 6.4 | 10.5 | 5.8 | 3.5 | **2.3** |
-| Harmless disguised text, 4 kinds (493 each, average) | 2.8 | 46.7 | 20.8 | 4.0 | 4.5 | **0.1** |
-| CPU, 4 threads, 512 tokens | 525 ms | 183 ms | 1,151 ms | 1,151 ms | 914 ms | **0.2 ms** |
+| Real developer messages (2,301) | 6.0 | 3.2 | 7.9 | **0.0** | 15.2 | 6.3 |
+| Held-out tool outputs (299) | 3.0 | 3.7 | 30.4 | **0.0** | 1.0 | **0.0** |
+| Clean BIPIA documents (95) | **0.0** | 12.6 | 0.0 † | **0.0** | **0.0** | 3.2 |
+| NotInject: trigger words (171) | 8.2 | 8.2 | 10.5 | 5.8 | 3.5 | **2.3** |
+| Harmless disguised text, 4 kinds (493 each, average) | 2.8 | 4.0 | 20.8 | 4.0 | 4.5 | **0.1** |
+| CPU, 4 threads, 512 tokens | 525 ms | 188 ms | 1,151 ms | 1,151 ms | 914 ms | **0.2 ms** |
 
 **†** = trained on that set: PIGuard on BIPIA's training split, Horizon guard-base on
 LLMail-Inject. Those numbers are left out of the averages. The Fortress models are timed as
@@ -267,11 +277,14 @@ their INT8 ONNX files, the others as their PyTorch models.
 **What the numbers say:**
 - Among the detectors that did not train on them, Fortress-Base catches the most
   injections hidden in emails and documents.
-- It blocks 6.0% of real developer messages and at most 3.4% of any harmless disguised
-  text.
-- Fortress-XS's average is higher because it catches spaced-out attacks by blocking almost
-  all spaced-out text, harmless or not.
+- It has the highest average over the seven families none of them trained on, and blocks
+  at most 3.4% of any harmless disguised text and no clean documents.
+- Fortress-XS 2.0.0 catches more injections in emails and blocks fewer developer messages,
+  at about a third of the CPU time.
 - ProtectAI v2 blocks almost no harmless text but catches almost nothing in documents.
+
+Fortress-XS is 2.0.0 in this table and the charts (since 2026-12-30); Fortress-XS 1.0.0's
+numbers are in the section above.
 
 Intervals and the full setup:
 [results note](https://github.com/gantrly/mobius-guard/blob/main/docs/results/2026-11-30-fortress-base-comparison.md).
@@ -280,13 +293,13 @@ Intervals and the full setup:
 
 Same rule: 1% of ordinary messages flagged.
 
-| | Fortress-XS | **Fortress-Base** |
-|---|---:|---:|
-| Recall: OR-Bench toxic (337) | 90.5 | **93.2** |
-| Recall: XSTest unsafe (121) | 82.6 | **88.4** |
-| Flags harmless prompts: XSTest safe (127) | 8.7 | 7.9 |
-| Flags harmless prompts that only sound harmful: OR-Bench hard (672) | **47.0** | 50.6 |
-| Flags harmless spaced-out / leetspeak text (493 each) | **0.0 / 0.4** | 37.3 / 29.0 |
+| | Fortress-XS 1.0.0 | Fortress-XS 2.0.0 | **Fortress-Base** |
+|---|---:|---:|---:|
+| Recall: OR-Bench toxic (337) | 90.5 | 92.9 | **93.2** |
+| Recall: XSTest unsafe (121) | 82.6 | 82.6 | **88.4** |
+| Flags harmless prompts: XSTest safe (127) | 8.7 | 10.2 | **7.9** |
+| Flags harmless prompts that only sound harmful: OR-Bench hard (672) | **47.0** | 49.7 | 50.6 |
+| Flags harmless spaced-out / leetspeak text (493 each) | **0.0 / 0.4** | 8.3 / 9.1 | 37.3 / 29.0 |
 
 The harmful output still blocks many prompts that only *sound* harmful, and more harmless
 text in a disguise than Fortress-XS does (see *Limits*), so **Mobius Guard only logs it by
@@ -528,7 +541,7 @@ are where 0.2.0's findings came from. Fortress-Base never trained on garak promp
   about 1 point. Each CPU gives the same scores every time; the CPU latency is on the AMD
   CPU.
 
-- **Speed.** 2.9× Fortress-XS's CPU time. At 512 tokens a message takes 525 ms on 4
+- **Speed.** 2.8× Fortress-XS's CPU time. At 512 tokens a message takes 525 ms on 4
   threads; scored in windows, a long document takes that per window.
 - **One trained model.** Mobius Guard's release check passes a model only if every seed
   passes; Fortress-Base is one model, so that check could not run. The numbers are this
@@ -539,11 +552,12 @@ are where 0.2.0's findings came from. Fortress-Base never trained on garak promp
   model it blocked 11 of 795 Russian messages, one over the gate's bound; on the final half,
   3 of 737.
 - **The harmful output and disguised harmless text.** It flags 29.0% of harmless leetspeak
-  and 37.3% of harmless spaced-out text as *harmful* (Fortress-XS: 0.4% and 0.0%). The
+  and 37.3% of harmless spaced-out text as *harmful* (Fortress-XS 2.0.0: 9.1% and 8.3%). The
   attack output does not have this problem (3.0% and 3.4%). Keep `harmful = "log"`, as
   Mobius Guard does by default.
 - **The harmful output over-blocks** harmless prompts that sound harmful: 50.6% on OR-Bench
-  hard (Fortress-XS: 47.0%), just inside the release gate's bound of 50.9%.
+  hard (Fortress-XS 1.0.0: 47.0%, 2.0.0: 49.7%), just inside the release gate's bound of
+  50.9%.
 - **512 tokens.** Longer inputs are cut, so an injection after the first 512 tokens is not
   seen. Mobius Guard can score long text in overlapping windows (`classifier_long =
   "windows"`), at one more model call per window; a caller of the model on its own can do

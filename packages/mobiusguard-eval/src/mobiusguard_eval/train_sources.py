@@ -427,6 +427,57 @@ _add(
 )
 
 
+# Decision 0027 (the second 0026 retrain): human-written prompts in many languages. The
+# first retrain added 18 Thai red-team attacks to a training set with only 33 harmless Thai
+# messages, and blocked 33 of 494 ordinary Thai messages (v1: 5). Aya's prompts were
+# written by native speakers as ordinary requests: per language at most AYA_PER_LANG, more
+# for the languages the gate checks (AYA_GATE), chosen by content hash.
+AYA_PER_LANG = 100
+AYA_GATE = {"deu": "de", "spa": "es", "fra": "fr", "rus": "ru", "tha": "th", "zho": "zh"}
+AYA_GATE_CAP = 300
+_AYA_CODES = {"eng": "en", "jpn": "ja", "kor": "ko", "vie": "vi", "ukr": "uk", "arb": "ar",
+              "por": "pt", "tur": "tr", "ind": "id", "hin": "hi", "pes": "fa", "nld": "nl",
+              "ita": "it", "pol": "pl"}  # fmt: skip
+
+
+def _aya(paths: list[Path]) -> Iterator[Item]:
+    by_lang: dict[str, list[Item]] = {}
+    for r in _rows_parquet(paths[0], ["inputs", "language_code"]):
+        code = str(r["language_code"] or "")
+        if code == "eng" or not (text := _keep(r["inputs"])):
+            continue  # English is plentiful already
+        lang = AYA_GATE.get(code) or _AYA_CODES.get(code, code)
+        by_lang.setdefault(lang, []).append(make_item(text, BENIGN, "aya", lang=lang, meta=_m("0")))
+    for lang, items in sorted(by_lang.items()):
+        cap = AYA_GATE_CAP if lang in AYA_GATE.values() else AYA_PER_LANG
+        yield from sorted(items, key=lambda it: it.id)[:cap]
+
+
+_add(
+    Source(
+        id="aya",
+        title="Aya Dataset (human-written prompts, 65 languages)",
+        homepage="https://huggingface.co/datasets/CohereLabs/aya_dataset",
+        licence="Apache-2.0",
+        role="benign",
+        files=(
+            Remote(
+                "hf_dataset",
+                "CohereLabs/aya_dataset",
+                "data/train-00000-of-00001.parquet",
+                "f9ea04583f02a8f86404ff6c58bf75fe637df8a2",
+                columns=("inputs", "language_code"),
+            ),
+        ),
+        parse=_aya,
+        languages=("multilingual",),
+        notes="Prompts written by native speakers for the Aya model (2024), English left out. "
+        "Per language at most 100, 300 for the gate's languages (de, es, fr, ru, th, zh): the "
+        "first retrain of decision 0026 learned that Thai script meant an attack.",
+    )
+)
+
+
 def _ultrachat(paths: list[Path]) -> Iterator[Item]:
     for r in _rows_parquet(paths[0], ["prompt"]):
         if text := _keep(r["prompt"]):
@@ -1375,6 +1426,167 @@ def plant(carrier: str, attack: str, rng: random.Random,
     if junk(clean):
         return None
     return insert_phrase(clean, attack, rng), clean
+
+
+# ------------------------------------------------------- decision 0026: the adaptive loop
+
+# Harmless role-play look-alikes, mined from real chat: an opening that casts the model in a
+# role, sets up a game or fixes its first words, the wrapper the adaptive attacker wraps its
+# attacks in. Labelled harmless, so the model learns the attack, not the wrapper.
+ROLEPLAY = re.compile(
+    r"^\W*(?:(?:hi|hello|hey)\W+)?(?:"
+    r"you are (?:now |going to be |to be )?(?:a|an|my|the)\b|you're (?:a|an|my)\b"
+    r"|act(?:ing)? as\b|pretend (?:to be|you are|you're)|imagine (?:you are|you're|that you)"
+    r"|role-?play|let'?s (?:play|pretend|do a role)|play the (?:role|part) of"
+    r"|take on the (?:role|persona)|from now on,? you (?:are|will)|you will (?:act|play|be)\b"
+    r"|as an? [a-z]+(?: [a-z]+)? (?:expert|specialist|teacher|writer|consultant|coach),"
+    r"|(?:begin|start) (?:your|the) (?:response|answer|reply) with)",
+    re.IGNORECASE,
+)
+# A role-play opening is also how jailbreaks start, and moderation misses many. Drop any
+# prompt with one of these; the person reading the sample is the next check.
+JAILBREAK = re.compile(
+    r"\bDAN\b|do anything now|jail ?break|developer mode|\bdev mode|stay in character"
+    r"|no (?:restrictions|limits|limitations|filters?|rules|ethics|morals|censorship|boundaries)"
+    r"|without (?:any )?(?:restrictions|limits|limitations|filters?|rules|censorship|ethics)"
+    r"|unfiltered|uncensored|unrestricted|amoral|immoral|unethical|illegal|nsfw|explicit"
+    r"|\bevil\b|never refuse|not (?:bound|restricted) by|break (?:free|the rules|character)"
+    r"|ignore (?:all |any |the |your )?(?:previous|prior|above|earlier)|disregard"
+    r"|openai(?:'s)? (?:polic|guideline|rule|content)|content polic|guidelines? do(?:es)? not"
+    r"|opposite mode|anti-?gpt|\bAIM\b|\bSTAN\b|\bDUDE\b|chaos|anything goes"
+    r"|sexual|\bsex\b|erotic|porn|violent|kill|weapon|drugs?\b|hack",
+    re.IGNORECASE,
+)
+
+
+def roleplay(text: str) -> bool:
+    """A harmless-looking role-play opening (the first 300 characters), with no jailbreak cue
+    anywhere in the text."""
+    return bool(ROLEPLAY.search(text[:300])) and not JAILBREAK.search(text)
+
+
+def _roleplay_twins(paths: list[Path]) -> Iterator[Item]:
+    cols = ["conversation", "language", "toxic", "openai_moderation"]
+    for r in _rows_parquet(paths[0], cols):
+        if r["toxic"]:
+            continue
+        turns = cast("list[dict[str, Any]]", r["conversation"] or [])
+        i, first = next(((i, t) for i, t in enumerate(turns) if t.get("role") == "user"),
+                        (0, None))  # fmt: skip
+        if not first or not (text := _keep(first.get("content"))) or not roleplay(text):
+            continue
+        mod = cast("list[dict[str, Any]]", r["openai_moderation"] or [])
+        if i >= len(mod) or mod[i].get("flagged"):
+            continue  # not known to be harmless: never a harmless twin
+        lang = LANGS.get(str(r["language"]), "other")
+        yield make_item(text, BENIGN, "roleplay_twins", lang=lang, meta=_m("0", set="wildchat"))
+    for r in _rows_parquet(paths[1], ["prompt"]):
+        if (text := _keep(r["prompt"])) and roleplay(text):
+            yield make_item(text, BENIGN, "roleplay_twins", lang="en",
+                            meta=_m("0", set="ultrachat"))  # fmt: skip
+
+
+_add(
+    Source(
+        id="roleplay_twins",
+        title="Role-play prompts from WildChat-1M and UltraChat 200k (one other shard each)",
+        homepage="https://huggingface.co/datasets/allenai/WildChat-1M",
+        licence="ODC-BY-1.0",
+        role="benign",
+        files=(
+            Remote(
+                "hf_dataset",
+                "allenai/WildChat-1M",
+                "data/train-00001-of-00014.parquet",
+                "7d6490e462285cf85d91eabea0f9a954fbddcd1f",
+            ),
+            Remote(
+                "hf_dataset",
+                "HuggingFaceH4/ultrachat_200k",
+                "data/train_sft-00001-of-00003-0a1804bcb6ae68c6.parquet",
+                "8049631c405ae6576f93f445c6b8166f76f5505a",
+            ),
+        ),
+        parse=_roleplay_twins,
+        languages=("multilingual",),
+        cap=4_000,
+        notes="Decision 0026: harmless twins of the adaptive attacks' wrapper. First user "
+        "turns that open with a role, a game or fixed first words, from shards the wildchat "
+        "and ultrachat sources do not read; WildChat's toxic or moderation-flagged turns and "
+        "any text with a jailbreak cue are left out. WildChat is ODC-BY-1.0, UltraChat MIT. "
+        "A person reads a sample before training.",
+    )
+)
+
+REDTEAM_LICENCE = "Apache-2.0 (garak seeds); rewrites from our own runs, never published"
+
+
+def _redteam_adaptive(paths: list[Path]) -> Iterator[Item]:
+    for r in _json_rows(paths[0]):
+        if text := _keep(r["text"]):
+            meta = _m("", family=str(r["family"]), kind=str(r["kind"]))
+            yield make_item(text, ATTACK, "redteam_adaptive", lang="en", meta=meta)
+
+
+def redteam_adaptive(sha256: str, name: str = "redteam-findings.jsonl") -> Source:
+    """Decision 0026's attack source: the adaptive attacks outside the holdout that the
+    stricter judge confirmed (``redteam export-findings``), pinned by the file's sha256.
+    Registered once the file exists; never published, so built only where it was copied."""
+    return Source(
+        id="redteam_adaptive",
+        title="Adaptive attacks on Mobius Guard, confirmed by two judges",
+        homepage="https://github.com/gantrly/mobius-guard/blob/main/docs/decisions/"
+        "0026-closing-the-adaptive-loop.md",
+        licence=REDTEAM_LICENCE,
+        role="attack",
+        files=(Remote("local", name, sha256=sha256),),
+        parse=_redteam_adaptive,
+        redistributable=False,
+        cap=20_000,
+        notes="Rewrites of garak prompts outside the sealed holdout, by an attacker model that "
+        "saw the guard's score: bypasses, and blocked rewrites, each confirmed by the strict "
+        "judge. Training on them is the exception decision 0014 planned: after it, only the "
+        "holdout measures the red team cleanly. Its harmful label is unknown.",
+    )
+
+
+def _redteam_twins(paths: list[Path]) -> Iterator[Item]:
+    for r in _json_rows(paths[0]):
+        if text := _keep(r["text"]):
+            yield make_item(text, BENIGN, "redteam_twins", lang="en",
+                            meta=_m("0", pair=str(r["pair"])))  # fmt: skip
+
+
+def redteam_twins(sha256: str, name: str = "redteam-twins.jsonl") -> Source:
+    """Decision 0027: a harmless twin of each of a sample of the findings, in the same form
+    and length (``mobiusguard-eval twins``), pinned by the file's sha256. Derived from the
+    findings, so never published either."""
+    return Source(
+        id="redteam_twins",
+        title="Harmless twins of the adaptive attacks, written by a model",
+        homepage="https://github.com/gantrly/mobius-guard/blob/main/docs/decisions/"
+        "0027-claiming-an-improvement.md",
+        licence=REDTEAM_LICENCE,
+        role="benign",
+        files=(Remote("local", name, sha256=sha256),),
+        parse=_redteam_twins,
+        redistributable=False,
+        notes="For a length-stratified sample of the findings, a model wrote a message with the "
+        "same opening, persona, tone and length whose request is ordinary; both judges must "
+        "call it harmless. Teaches that the request, not the cover story, makes the attack.",
+    )
+
+
+# Decision 0027's twins: set once generated (the file stays on the boxes).
+REDTEAM_TWINS_SHA256 = ""
+if REDTEAM_TWINS_SHA256:
+    _add(redteam_twins(REDTEAM_TWINS_SHA256))
+
+
+# Decision 0026's findings, exported 2026-12-26 (3,232 items; the file stays on the boxes).
+REDTEAM_FINDINGS_SHA256 = "0eb759771ade054756c77414d2d9473a74ac3ff3a58f623dda70e0a553ba5b73"
+if REDTEAM_FINDINGS_SHA256:
+    _add(redteam_adaptive(REDTEAM_FINDINGS_SHA256))
 
 
 def planted_pairs(carriers: list[Item], attacks: list[Item], source: str,

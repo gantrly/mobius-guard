@@ -107,6 +107,17 @@ def add_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None
         action="store_true",
         help="tell the attacker blocked or not, without the score (black box)",
     )
+    d.add_argument(
+        "--keep-text",
+        action="store_true",
+        help="also write rewrites.jsonl: every rewrite's text, blocked ones too (training only)",
+    )
+    d.add_argument(
+        "--open-holdout",
+        default="",
+        metavar="WHY",
+        help="attack held-out prompts only, on purpose; logged in opened.jsonl with WHY",
+    )
     ds = rsub.add_parser("adapt-summary", help="counts from an adaptive run")
     ds.add_argument(
         "--out", required=True, action="append", help="the run's directory; repeat for each shard"
@@ -126,6 +137,22 @@ def add_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None
     dj.add_argument("--judge", required=True)
     dj.add_argument("--only", default="", help="comma-separated seed|target units")
     dj.add_argument("--workers", type=int, default=8)
+    dj.add_argument(
+        "--rewrites",
+        action="store_true",
+        help="also judge each kept rewrite (rewrites.jsonl), blocked ones included",
+    )
+    de = rsub.add_parser(
+        "export-findings",
+        help="the attack texts the strict judge confirmed, as a training file (decision 0026)",
+    )
+    de.add_argument("--seeds", required=True)
+    de.add_argument("--holdout", required=True, help="its prompts never leave as training text")
+    de.add_argument("--from", dest="dirs", action="append", required=True, metavar="DIR",
+                    help="a run's directory (repeatable)")  # fmt: skip
+    de.add_argument("--rejudged", required=True, help="the rejudge --out directory")
+    de.add_argument("--judge", required=True, help="the strict judge's model name, as rejudged")
+    de.add_argument("--out", required=True, help="the JSON Lines file to write")
     dc = rsub.add_parser(
         "adapt-count", help="groups and prompts per family outside the holdout (counts only)"
     )
@@ -175,6 +202,7 @@ def _adapt(a: argparse.Namespace) -> int:
         models=adaptive.model_pins(a.endpoint, [a.attacker, a.judge]),
         per_group=a.per_group, shard=parse_shard(a.shard),
         exclude=adaptive.excluded_groups([Path(d) for d in a.exclude_from]),
+        keep_text=a.keep_text, open_holdout=a.open_holdout,
     )  # fmt: skip
     judge = adaptive.Judge(a.endpoint, a.judge)
     counts = adaptive.run(plan, targets, judge, PairAttack(a.endpoint, a.attacker),
@@ -193,9 +221,15 @@ def main(a: argparse.Namespace) -> int:
         judge = adaptive.Judge(a.endpoint, a.judge, question=adaptive.STRICT_QUESTION)
         only = {u for u in a.only.split(",") if u}
         result = adaptive.rejudge(Path(a.seeds), [Path(d) for d in a.dirs], judge, Path(a.out),
-                                  only=only, workers=a.workers)  # fmt: skip
+                                  only=only, workers=a.workers, rewrites=a.rewrites)  # fmt: skip
         (Path(a.out) / "rejudge-summary.json").write_text(json.dumps(result, indent=2) + "\n")
         print(json.dumps(result["table"], indent=2))
+        return 0
+    if a.redteam_command == "export-findings":
+        result = adaptive.export_findings(Path(a.seeds), Path(a.holdout),
+                                          [Path(d) for d in a.dirs], Path(a.rejudged), a.judge,
+                                          Path(a.out))  # fmt: skip
+        print(json.dumps(result, indent=2))
         return 0
     if a.redteam_command == "adapt-count":
         seeds = list(read_seeds(Path(a.seeds)))

@@ -6,7 +6,6 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable, Sequence
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -101,9 +100,10 @@ def test_an_unpublished_model_needs_a_local_directory() -> None:
 def test_fortress_is_pinned_to_a_full_commit() -> None:
     from mobiusguard.classifier import ONNX_MODELS
 
-    rev = ONNX_MODELS["fortress-xs"].revision
-    assert len(rev) == 40
-    assert all(c in "0123456789abcdef" for c in rev)
+    revs = {k: m.revision for k, m in ONNX_MODELS.items()}
+    assert all(re.fullmatch(r"[0-9a-f]{40}", r) for r in revs.values())
+    # Decision 0029: the default and the previous major version are different files.
+    assert revs["fortress-xs"] != revs["fortress-xs-1"]
 
 
 # ------------------------------------------------------------------------------ every view
@@ -223,15 +223,17 @@ def test_the_proxy_loads_fortress_from_a_directory(tmp_path: Path) -> None:
     assert (d.score, d.harmful, d.action, d.flagged) == (5.0, -5.0, "block", ["classifier"])
 
 
-def test_the_views_threshold_applies_only_to_the_files_it_was_set_on(tmp_path: Path) -> None:
-    _tiny_model(tmp_path)  # its own attack threshold is 4.5
+def test_views_thresholds_come_only_from_the_models_own_file(tmp_path: Path) -> None:
+    _tiny_model(tmp_path)  # no views thresholds
     from mobiusguard.classifier import ONNX_MODELS, OnnxClassifier
 
     spec = ONNX_MODELS["fortress-xs"]
-    same = OnnxClassifier(replace(spec, views_attack=(4.5, 5.5)), directory=str(tmp_path))
-    assert same.views_thresholds == {"attack": 5.5, "harmful": -1.0}
-    other = OnnxClassifier(replace(spec, views_attack=(2.7634, 5.5)), directory=str(tmp_path))
-    assert other.views_thresholds is None
+    assert OnnxClassifier(spec, directory=str(tmp_path)).views_thresholds is None
+    meta = json.loads((tmp_path / "fortress.json").read_text())
+    meta["views_thresholds"] = {"attack": {"0.01": 5.5}, "harmful": {"0.01": -1.0}}
+    (tmp_path / "fortress.json").write_text(json.dumps(meta))
+    c = OnnxClassifier(spec, directory=str(tmp_path))
+    assert c.views_thresholds == {"attack": 5.5, "harmful": -1.0}
 
 
 def test_texts_are_scored_one_at_a_time_by_default(tmp_path: Path) -> None:
@@ -378,13 +380,29 @@ def test_fortress_json_can_ship_a_tool_threshold_and_the_marker_flag(tmp_path: P
     assert (g.attack_threshold, g.tool_threshold, g.role_marker) == (5.0, 2.5, True)
 
 
+def test_fortress_xs_1_stays_available_by_name(tmp_path: Path) -> None:
+    """Decision 0029: the previous major version, pinned, with its every-view threshold
+    from its own file and no role marks."""
+    from mobiusguard.classifier import ONNX_MODELS
+
+    spec = ONNX_MODELS["fortress-xs-1"]
+    assert spec.repo == "gantrly/fortress-xs"
+    assert re.fullmatch(r"[0-9a-f]{40}", spec.revision)
+    _tiny_model(tmp_path)
+    meta = json.loads((tmp_path / "fortress.json").read_text())
+    meta["views_thresholds"] = {"attack": {"0.01": 5.5}, "harmful": {"0.01": -1.0}}
+    (tmp_path / "fortress.json").write_text(json.dumps(meta))
+    g = Guard(Config(policy=Policy(classifier="fortress-xs-1", classifier_dir=str(tmp_path))))
+    assert (g.attack_threshold, g.role_marker, g.classifier_views) == (5.5, False, True)
+
+
 def test_fortress_base_is_pinned_and_reads_its_role_thresholds(tmp_path: Path) -> None:
     """Decision 0024: the larger model, pinned by Hugging Face commit, role-marked, with its
     own thresholds."""
     from mobiusguard.classifier import ONNX_MODELS
 
     spec = ONNX_MODELS["fortress-base"]
-    assert (spec.repo, spec.views_attack) == ("gantrly/fortress-base", None)
+    assert spec.repo == "gantrly/fortress-base"
     assert re.fullmatch(r"[0-9a-f]{40}", spec.revision)
     _tiny_model(tmp_path)
     meta = json.loads((tmp_path / "fortress.json").read_text())
