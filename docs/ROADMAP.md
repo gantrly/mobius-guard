@@ -106,11 +106,13 @@ Four causes limit the model:
   measured on the holdout.
 - A view that decodes Unicode tag characters.
 - Fortress-XS 2.0.0, ready (decision 0028): released as package 0.3.3 with its CPU
-  latency and the holdout's after measurement ([judged as fixed here](results/2026-12-30-0026-after-run-preregistered.md));
+  latency (as 1.0.0) and the holdout's after measurement, done 2026-12-30: better, confirmed
+  adaptive bypasses 54.0% to 2.0% ([results](results/2026-12-30-0026-after-run.md));
   Fortress-Base stays at 1.0.0. Model
   versions are MAJOR.MINOR.PATCH from now on ([decision 0029](decisions/0029-model-versions.md)).
 - For the two gate exceptions: harmless leetspeak copies in augmentation, and more
-  harmless documents with embedded content.
+  harmless documents with embedded content. For the after run's gap: spaced-out attacks in
+  training next to the harmless spaced copies (2.0.0 lets 31% through, 1.0.0 4%).
 - Fortress-Base did not move in 0026: the harmless twins of the findings (`twins`, built,
   not run) and the document attacks above are the candidates.
 

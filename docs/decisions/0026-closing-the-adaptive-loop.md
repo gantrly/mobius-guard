@@ -5,8 +5,10 @@
 - **Outcome (2026-12-29):** the second round ([results](../results/2026-12-29-0026-second-round.md))
   gave a Fortress-XS better than v1 (shipped with two gate exceptions,
   [0028](0028-fortress-xs-v2-gate-exceptions.md), released with the next Fortress version)
-  and no change for Fortress-Base. The after measurement on the holdout comes with that release
-  (Fortress-XS only, package 0.3.3; [how it is judged](../results/2026-12-30-0026-after-run-preregistered.md)).
+  and no change for Fortress-Base.
+- **After measurement (2026-12-30):** Fortress-XS 2.0.0 on the 200 held-out prompts, better:
+  confirmed bypasses 54.0% to 2.0% against the same attacker, fixed probes 20.6% to 19.9%
+  ([results](../results/2026-12-30-0026-after-run.md)). Released as package 0.3.3.
 - **Builds on:** [0014](0014-red-team-runner.md) (reviewed patches, the gate, the sealed
   holdout, findings as a training source), [0016](0016-adaptive-attacks.md) and
   [0025](0025-measured-adaptive-run.md) (the adaptive run), [0006](0006-evaluation-rules.md)

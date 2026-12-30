@@ -6,7 +6,8 @@ it on the sealed holdout after training, against the before measurement of 2026-
 note fixes how, under [decision 0027](../decisions/0027-claiming-an-improvement.md), before
 the run. It is not changed after the run; a change gets a new dated note that says why.
 
-**Status:** written 2026-12-30, not run.
+**Status:** written 2026-12-30 and run the same day, unchanged: [results](2026-12-30-0026-after-run.md)
+(better: 54.0% to 2.0% confirmed bypasses; fixed probes 20.6% to 19.9%).
 
 ## What is measured
 
