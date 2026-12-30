@@ -6,6 +6,8 @@ All notable changes, per release. The three packages (`mobiusguard-redact`, `mob
 
 ## Unreleased
 
+## 0.3.3 (2026-12-30)
+
 - **Fortress-XS 2.0.0**, the default classifier ([model card](model-cards/fortress-xs.md),
   [decision 0028](docs/decisions/0028-fortress-xs-v2-gate-exceptions.md)): distilled from a
   Fortress-Base trained on the adaptive red team's findings, it reads each text with its

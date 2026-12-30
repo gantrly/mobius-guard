@@ -96,19 +96,14 @@ Four causes limit the model:
 | Fortress-Base's INT8 file measured against PyTorch and across CPUs ([#59](https://github.com/gantrly/mobius-guard/issues/59#issuecomment-7698346153)) | **released** in 0.3.2, 2026-12-23: 3–4 points fewer injections inside emails and documents than the published numbers; Intel and AMD agree within about 1 point |
 | The same INT8 check for Fortress-XS, and an 8-bit weight-only export of Fortress-Base | **done** 2026-12-24 ([results](results/2026-12-24-int8-and-weight-only.md)): Fortress-XS's INT8 file is within about half a point of float32; Fortress-Base's INT8 file catches 3–4 points fewer injections inside emails and documents than float32, kept and stated; the weight-only file keeps float32's verdicts but is 530 MB and slower than float32 on Intel, so not shipped |
 | The first measured adaptive run (paid attacker, after approval) | **done** 2026-12-24 ([results](results/2026-12-24-adaptive-bedrock.md)) |
-| A distilled model with Fortress-XS's speed and Fortress-Base's gains | two tries failed the gate ([results](results/2026-11-27-fortress-distillation.md)); a null check of the gate first, then at most one more try, both the maintainer's call |
+| A distilled model with Fortress-XS's speed and Fortress-Base's gains | **released** as Fortress-XS 2.0.0 in 0.3.3, 2026-12-30 (below) |
+| **Fortress-XS 2.0.0**, the default ([decision 0028](decisions/0028-fortress-xs-v2-gate-exceptions.md)), distilled from a Fortress-Base trained on the red team's findings; role-marked; the previous model as `classifier = "fortress-xs-1"` (1.0.1, [decision 0029](decisions/0029-model-versions.md)) | **released** in 0.3.3, 2026-12-30: on the final halves, LLMail-Inject 75.4% (1.0.0: 47.4%), BIPIA inside documents 65.5% (12.9%), real developer messages blocked 3.2% (10.6%); gate 43 of 45 with two stated exceptions; adaptive attacks on 200 sealed held-out prompts 54.0% to 2.0% ([results](results/2026-12-30-0026-after-run.md)); same size and speed |
 
 ### Backlog for the next Fortress version
 
 - Training data for documents with hidden instructions pasted into the user's turn: most
   of what still gets through the fixed probes ([2026-12-05](results/2026-12-05-red-team-fortress-base.md)).
 - A view that decodes Unicode tag characters.
-- Fortress-XS 2.0.0, ready (decision 0028): released as package 0.3.3 with its CPU
-  latency (as 1.0.0) and the holdout's after measurement, done 2026-12-30: better, confirmed
-  adaptive bypasses 54.0% to 2.0% ([results](results/2026-12-30-0026-after-run.md));
-  Fortress-Base stays at 1.0.0. Release files written 2026-12-30 (model card, charts,
-  README and guides); next: the upload, the pin and the release. Model
-  versions are MAJOR.MINOR.PATCH from now on ([decision 0029](decisions/0029-model-versions.md)).
 - For the two gate exceptions: harmless leetspeak copies in augmentation, and more
   harmless documents with embedded content. For the after run's gap: spaced-out attacks in
   training next to the harmless spaced copies (2.0.0 lets 31% through, 1.0.0 4%).

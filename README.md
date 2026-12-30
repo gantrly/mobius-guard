@@ -275,7 +275,7 @@ send(r.flush())
 ```
 
 ```sh
-docker run -p 127.0.0.1:8787:8787 ghcr.io/gantrly/mobius-guard:0.3.2        # or :0.3.2-onnx for Fortress
+docker run -p 127.0.0.1:8787:8787 ghcr.io/gantrly/mobius-guard:0.3.3        # or :0.3.3-onnx for Fortress
 ```
 
 </details>
@@ -301,8 +301,8 @@ docker run -p 127.0.0.1:8787:8787 ghcr.io/gantrly/mobius-guard:0.3.2        # or
 timeline
     v0.1 · released : Streaming redactor : Evaluation harness : Proxy for three APIs
     v0.2 · released : Fortress-XS, our own CPU classifier
-    v0.3 · released : Fortress-Base, opt-in : Red-team and adaptive-attack runners : Role marks and every-view scoring
-    next : The adaptive red-team run : A faster distilled model, under study
+    v0.3 · released : Fortress-Base, opt-in : Red-team and adaptive-attack runners : Role marks and every-view scoring : Fortress-XS 2.0.0, trained on the red team's findings
+    next : Adaptive attacks by other attackers : Spaced-out attacks and harmless documents
     v0.4 : Dashboard : Tool, RAG and MCP screening : LiteLLM and Presidio adapters
 ```
 

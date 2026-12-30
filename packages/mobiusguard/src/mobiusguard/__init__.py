@@ -3,4 +3,4 @@
 Streaming redaction and an honest, held-out evaluation.
 """
 
-__version__ = "0.3.2"
+__version__ = "0.3.3"
