@@ -66,9 +66,11 @@ mobiusguard serve --config mobiusguard.toml
 Two models of our own, both Apache-2.0, INT8 ONNX, no GPU and no torch:
 - **[Fortress-XS](https://huggingface.co/gantrly/fortress-xs)**, the default: 81 MB, the
   fastest. [Try it in your browser](https://huggingface.co/spaces/gantrly/fortress-xs).
-- **[Fortress-Base](https://huggingface.co/gantrly/fortress-base)**, opt-in: 308 MB, for
-  documents, email and developer traffic. It reads each text with its role, user or tool
-  result, and each role has its own threshold.
+- **[Fortress-Base](https://huggingface.co/gantrly/fortress-base)**, opt-in: 308 MB, the
+  more accurate on documents and disguised attacks.
+
+Both read each text with its role, user or tool result, and each role has its own
+threshold.
 
 ```toml
 [policy]
@@ -77,7 +79,7 @@ harmful = "log"              # harmful requests: log (default), block or off
 ```
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/gantrly/mobius-guard/main/docs/assets/fortress-base-speed.png" alt="Average recall over the 7 held-out attack families none of the six detectors trained on, at 1% false positives, against CPU latency at 512 tokens: Fortress-XS 80.2% at 183 ms, Fortress-Base 78.1% at 525 ms, Horizon guard-base 70.0% at 914 ms, PIGuard 45.1% at 1,151 ms, ProtectAI v2 36.4% at 1,151 ms, keyword rules 16.6% at 0.21 ms" width="760">
+  <img src="https://raw.githubusercontent.com/gantrly/mobius-guard/main/docs/assets/fortress-base-speed.png" alt="Average recall over the 7 held-out attack families none of the six detectors trained on, at 1% false positives, against CPU latency at 512 tokens: Fortress-XS 73.1% at 188 ms, Fortress-Base 78.1% at 525 ms, Horizon guard-base 70.0% at 914 ms, PIGuard 45.1% at 1,151 ms, ProtectAI v2 36.4% at 1,151 ms, keyword rules 16.6% at 0.21 ms" width="760">
 </p>
 
 <p align="center">
@@ -86,36 +88,34 @@ harmful = "log"              # harmful requests: log (default), block or off
 
 | At 1% false positives (%) | **Fortress-Base** | **Fortress-XS** | PIGuard | ProtectAI v2 | Horizon guard-base |
 |---|---:|---:|---:|---:|---:|
-| LLMail-Inject, injections in emails | **68.5** | 47.4 | 32.8 | 2.9 | 98.8 † |
-| BIPIA, injections inside documents | **70.5** | 12.9 | 91.6 † | 0.1 | 39.9 |
-| Average of the 7 families none trained on | 78.1 | **80.2** | 45.1 | 36.4 | 70.0 |
-| Blocked by mistake: real developer messages | 6.0 | 10.6 | 7.9 | **0.0** | 15.2 |
-| Blocked by mistake: held-out tool outputs | 3.0 | 2.0 | 30.4 | **0.0** | 1.0 |
-| Blocked by mistake: harmless disguised text | 2.8 | 46.7 | 20.8 | 4.0 | 4.5 |
-| CPU, 4 threads, 512 tokens | 525 ms | **183 ms** | 1,151 ms | 1,151 ms | 914 ms |
+| LLMail-Inject, injections in emails | 68.5 | **75.4** | 32.8 | 2.9 | 98.8 † |
+| BIPIA, injections inside documents | **70.5** | 65.5 | 91.6 † | 0.1 | 39.9 |
+| Average of the 7 families none trained on | **78.1** | 73.1 | 45.1 | 36.4 | 70.0 |
+| Blocked by mistake: real developer messages | 6.0 | 3.2 | 7.9 | **0.0** | 15.2 |
+| Blocked by mistake: held-out tool outputs | 3.0 | 3.7 |
+| Blocked by mistake: clean BIPIA documents | **0.0** | 12.6 | 0.0 † | **0.0** | **0.0** | 30.4 | **0.0** | 1.0 |
+| Blocked by mistake: harmless disguised text | 2.8 | 4.0 | 20.8 | 4.0 | 4.5 |
+| CPU, 4 threads, 512 tokens | 525 ms | **188 ms** | 1,151 ms | 1,151 ms | 914 ms |
 
 Measured on held-out data, scored once, each detector run as its card documents, with
 thresholds set so that 1% of ordinary user messages are flagged. **†** = trained on that
 set (PIGuard on BIPIA's training split, Horizon guard-base on LLMail-Inject), left out of
-the averages. Fortress-XS leads the average partly because it blocks most spaced-out and
-leetspeak text, harmless or not. Both models' harmful-request output only logs by
+the averages. Fortress-XS is version 2.0.0, new in Mobius Guard 0.3.3. Both models' harmful-request output only logs by
 default: it also flags about half of the harmless prompts that only sound harmful. The
 Fortress numbers are the PyTorch models'; through Fortress-Base's INT8 file, which the
 proxy runs, LLMail-Inject and BIPIA score 3–8 points lower
 ([#59](https://github.com/gantrly/mobius-guard/issues/59#issuecomment-7698346153)). Full
-tables and limits: the
-[results note](https://github.com/gantrly/mobius-guard/blob/main/docs/results/2026-11-30-fortress-base-comparison.md)
-and the model cards.
+tables and limits are in the model cards.
 
 ## Measured, on data it never saw
 
 - **0 of 15,000 secrets leaked**, exact or garbled, streamed in random chunks.
 - **No false blocks on 23,221 benign texts** from the request rules, under a millisecond
   each.
-- **Fortress-XS and Fortress-Base:** 80% and 78% of attacks caught on average over the 7
+- **Fortress-Base and Fortress-XS:** 78% and 73% of attacks caught on average over the 7
   held-out families none of the compared detectors trained on, at 1% false positives,
   against 70% for Horizon guard-base, 45% for PIGuard and 36% for ProtectAI v2.
-  Fortress-Base catches 68.5% of injections in emails and 70.5% inside documents.
+  Fortress-XS catches 75.4% of injections in emails, Fortress-Base 70.5% inside documents.
 - **Normalising text in front of existing classifiers** lifts their recall on obfuscated
   attacks from 0–17% to 38–61%, at 1% false positives.
 

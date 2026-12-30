@@ -181,7 +181,10 @@ mobiusguard-eval redteam adapt-summary --out runs/redteam/adapt-1
 - **Opening the holdout** ([decision 0026](decisions/0026-closing-the-adaptive-loop.md)):
   `--open-holdout "WHY"` attacks held-out prompts only (a prompt outside it is refused) and
   logs the opening, with WHY, in the holdout's `opened.jsonl`, once per output directory.
-  Such a run's texts never become training data.
+  Such a run's texts never become training data. The holdout's before and after
+  measurement of decision 0026 is in
+  [the after-run results](results/2026-12-30-0026-after-run.md): confirmed bypasses of
+  Fortress-XS fell from 54.0% (1.0.0) to 2.0% (2.0.0) on the same 200 prompts.
 
 ### Paid models through Bedrock
 

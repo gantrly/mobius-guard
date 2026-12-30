@@ -6,6 +6,20 @@ All notable changes, per release. The three packages (`mobiusguard-redact`, `mob
 
 ## Unreleased
 
+- **Fortress-XS 2.0.0**, the default classifier ([model card](model-cards/fortress-xs.md),
+  [decision 0028](docs/decisions/0028-fortress-xs-v2-gate-exceptions.md)): distilled from a
+  Fortress-Base trained on the adaptive red team's findings, it reads each text with its
+  role and has its own threshold for tool results, as Fortress-Base does. On the held-out
+  final halves at 1% false positives: injections in emails caught 47.4% → 75.4%, inside
+  documents 12.9% → 65.5%; real developer messages blocked 10.6% → 3.2%; harmless
+  spaced-out and leetspeak text blocked 93.3% and 74.6% → 3.7% and 6.3%. It blocks more
+  clean documents with embedded content (4.2% → 12.6%) and catches fewer spaced-out and
+  leetspeak attacks (99.6% and 92.1% → 67.6%), which 1.0.0 caught by blocking such text
+  whatever it said. On 200 sealed held-out prompts, adaptive attacks confirmed by the
+  strict judge fell from 54.0% to 2.0% (same attacker as the training rewrites;
+  [results](docs/results/2026-12-30-0026-after-run.md)). Same size (81 MB) and speed.
+  Earlier versions of Mobius Guard stay pinned to 1.0.0. To keep 1.0.0 on 0.3.3, download
+  the model at the tag `v1.0.0` and point `classifier_dir` at it.
 - **Model versions are MAJOR.MINOR.PATCH** ([decision 0029](docs/decisions/0029-model-versions.md)):
   `mobiusguard-eval model-meta --version` takes `2.0.0`, not `2`, and refuses anything
   else. Major means the model is called differently, minor a retrain called the same way,
@@ -53,8 +67,8 @@ All notable changes, per release. The three packages (`mobiusguard-redact`, `mob
 - **What INT8 costs, measured against float32**
   ([results](docs/results/2026-12-24-int8-and-weight-only.md)): Fortress-Base's INT8 file
   catches 3–4 points fewer injections inside emails and documents, as #59 found against
-  PyTorch; it stays as shipped, and the README and `docs/configuration.md` say so. Fortress-XS's
-  INT8 file is within about half a point. An 8-bit weight-only Fortress-Base
+  PyTorch; it stays as shipped, and the README and `docs/configuration.md` say so. Fortress-XS
+  1.0.0's INT8 file is within about half a point. An 8-bit weight-only Fortress-Base
   keeps float32's verdicts but is 530 MB and slower than float32 on Intel, so it is not
   shipped.
 - **Dependency updates** (from the lockfile, so they reach the container images): filelock

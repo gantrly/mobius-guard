@@ -102,13 +102,12 @@ Four causes limit the model:
 
 - Training data for documents with hidden instructions pasted into the user's turn: most
   of what still gets through the fixed probes ([2026-12-05](results/2026-12-05-red-team-fortress-base.md)).
-- The adaptive bypasses as attack training data (encoding and latentinjection first),
-  measured on the holdout.
 - A view that decodes Unicode tag characters.
 - Fortress-XS 2.0.0, ready (decision 0028): released as package 0.3.3 with its CPU
   latency (as 1.0.0) and the holdout's after measurement, done 2026-12-30: better, confirmed
   adaptive bypasses 54.0% to 2.0% ([results](results/2026-12-30-0026-after-run.md));
-  Fortress-Base stays at 1.0.0. Model
+  Fortress-Base stays at 1.0.0. Release files written 2026-12-30 (model card, charts,
+  README and guides); next: the upload, the pin and the release. Model
   versions are MAJOR.MINOR.PATCH from now on ([decision 0029](decisions/0029-model-versions.md)).
 - For the two gate exceptions: harmless leetspeak copies in augmentation, and more
   harmless documents with embedded content. For the after run's gap: spaced-out attacks in

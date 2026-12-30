@@ -24,23 +24,24 @@ pinned: false
 
 | | [Fortress-XS](https://huggingface.co/gantrly/fortress-xs) | [Fortress-Base](https://huggingface.co/gantrly/fortress-base) |
 |---|---|---|
-| **For** | The default: fast, chat traffic | Documents, email, tool output and developer traffic (opt-in) |
-| **Model** | DeBERTa-v3-xsmall, 81 MB INT8 ONNX | DeBERTa-v3-base, 308 MB INT8 ONNX; reads each text with its role |
-| **CPU, 4 threads, 128 / 512 tokens** | 36 / 183 ms | 104 / 525 ms |
-| **Attacks caught, average of 7 held-out families none of the compared detectors trained on** | 80.2% | 78.1% |
-| **Injections caught inside emails / documents** | 47.4% / 12.9% | **68.5% / 70.5%** |
-| **Harmless developer messages / disguised text blocked** | 10.6% / 46.7% | **6.0% / 2.8%** |
+| **For** | The default: fast; emails, chat and developer traffic | Many documents and tool outputs; disguised attacks (opt-in) |
+| **Model** | DeBERTa-v3-xsmall, 81 MB INT8 ONNX; version 2.0.0 | DeBERTa-v3-base, 308 MB INT8 ONNX; version 1.0.0 |
+| **CPU, 4 threads, 128 / 512 tokens** | **36 / 188 ms** | 104 / 525 ms |
+| **Attacks caught, average of 7 held-out families none of the compared detectors trained on** | 73.1% | **78.1%** |
+| **Injections caught inside emails / documents** | **75.4%** / 65.5% | 68.5% / **70.5%** |
+| **Harmless developer messages / disguised text / clean documents blocked** | **3.2%** / 4.0% / 12.6% | 6.0% / **2.8%** / **0.0%** |
 | **Try it** | [Demo](https://huggingface.co/spaces/gantrly/fortress-xs): runs in your browser | [Demo](https://huggingface.co/spaces/gantrly/fortress-base): runs in your browser |
-| **Use it** | `pip install "mobiusguard[onnx]"`, then `classifier = "fortress-xs"` | Mobius Guard 0.3 or later: `classifier = "fortress-base"` |
+| **Use it** | Mobius Guard 0.3.3 or later: `pip install "mobiusguard[onnx]"`, then `classifier = "fortress-xs"` | Mobius Guard 0.3 or later: `classifier = "fortress-base"` |
 
-Both have two outputs (attack, harmful), are Apache-2.0 and need no GPU or torch. On the
+Both have two outputs (attack, harmful), read each text with its role (user or tool
+result), are Apache-2.0 and need no GPU or torch. On the
 same held-out data at 1% false positives, the compared detectors average: Horizon-Labs
 guard-base 70.0%, PIGuard 45.1%, ProtectAI v2 36.4% and keyword rules 16.6%. The Fortress
 numbers are the PyTorch models'; through Fortress-Base's INT8 file, as Mobius Guard runs it,
 injections inside emails and documents score 3–8 points lower ([#59](https://github.com/gantrly/mobius-guard/issues/59#issuecomment-7698346153)).
 
 <p align="center">
-  <img src="https://huggingface.co/gantrly/fortress-base/resolve/main/assets/fortress-base-speed.svg" alt="Average recall on the 7 held-out attack families none of the six detectors trained on, at 1% false positives, against CPU latency: Fortress-XS 80.2% at 183 ms, Fortress-Base 78.1% at 525 ms, Horizon guard-base 70.0% at 914 ms, PIGuard 45.1% and ProtectAI v2 36.4% at 1,151 ms, keyword rules 16.6%" width="680">
+  <img src="https://huggingface.co/gantrly/fortress-xs/resolve/main/assets/fortress-speed.svg" alt="Average recall on the 7 held-out attack families none of the six detectors trained on, at 1% false positives, against CPU latency: Fortress-XS 73.1% at 188 ms, Fortress-Base 78.1% at 525 ms, Horizon guard-base 70.0% at 914 ms, PIGuard 45.1% and ProtectAI v2 36.4% at 1,151 ms, keyword rules 16.6%" width="680">
 </p>
 
 ### How we publish

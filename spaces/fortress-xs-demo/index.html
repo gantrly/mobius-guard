@@ -223,13 +223,13 @@
       differ slightly from the server version.
     </p>
     <p>
-      Fortress-XS (81 MB) is Mobius Guard's default. Fortress-Base (308 MB, Mobius Guard 0.3)
-      catches far more injections hidden in documents, email and tool output, and reads each
-      text with its role: a document is judged against a threshold set on harmless documents.
-      It takes about 3× as long.
+      Both read each text with its role: a document is judged against a threshold set on
+      harmless documents. Fortress-XS (81 MB, version 2.0.0) is Mobius Guard's default.
+      Fortress-Base (308 MB) catches more injections inside documents and in disguise, and
+      blocks fewer harmless documents; it takes about 3× as long.
     </p>
     <p class="links">
-      <a href="https://huggingface.co/gantrly/fortress-xs#how-it-compares">How it compares</a>
+      <a href="https://huggingface.co/gantrly/fortress-xs#against-other-detectors">How it compares</a>
       <a href="https://huggingface.co/gantrly/fortress-xs#limits">Known limits</a>
       <a href="https://huggingface.co/gantrly/fortress-base">Fortress-Base</a>
       <a href="https://github.com/gantrly/mobius-guard">Mobius Guard on GitHub</a>
@@ -277,9 +277,11 @@
     container.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset[attr] === value)));
   }
   function roleNote() {
-    $("role-note").textContent = current === "base"
-      ? "Fortress-Base reads the role and uses that role's threshold."
-      : "Fortress-XS reads every text the same way; pick Fortress-Base to use the role.";
+    // From the model's own fortress.json once loaded: Fortress-XS 1.0.0 had no role marks.
+    const meta = loaded[current] && loaded[current].meta;
+    $("role-note").textContent = meta && meta.role_marker !== true
+      ? `${MODELS[current].name} reads every text the same way.`
+      : `${MODELS[current].name} reads the role and uses that role's threshold.`;
   }
   for (const [key, m] of Object.entries(MODELS)) {
     const b = document.createElement("button");
@@ -371,6 +373,7 @@
     try {
       await load(key);
       if (current !== key) return;
+      roleNote();
       status.textContent = `${MODELS[key].name} is ready. Paste text or pick an example.`;
       button.disabled = false;
       if (text.value.trim()) check();

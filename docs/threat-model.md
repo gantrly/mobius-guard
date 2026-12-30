@@ -20,13 +20,15 @@ Written before the code and updated as each part was built; this version matches
 - **Content the model reads** (documents, web pages, tool output) that carries injected
   instructions. v0.1 checks tool results sent back to the model (indirect injection through
   tools) as well as user messages; screening documents and web pages before they reach the
-  app is planned for v0.4. Fortress-Base (0.3) reads tool results as tool results, with a
-  threshold set on harmless documents.
+  app is planned for v0.4. Fortress-Base (0.3) and Fortress-XS 2.0.0 (0.3.3) read tool
+  results as tool results, with a threshold set on harmless documents.
 
 ## What Mobius Guard does not do
 
 - **It does not make an LLM app safe on its own.** Classifiers can be bypassed: published
-  adaptive attacks beat most of them. Use it as one layer, together with least-privilege
+  adaptive attacks beat most of them. Fortress-XS 2.0.0 stopped all but 2% of one adaptive
+  attacker's held-out attempts after training on that attacker's rewrites; a different
+  attacker is not measured. Use it as one layer, together with least-privilege
   tools, human approval for risky actions, and keeping secrets out of the model's context.
 - It does not judge whether answers are true, harmful or on-topic (content moderation).
 - It does not protect against a compromised host or a malicious upstream API.

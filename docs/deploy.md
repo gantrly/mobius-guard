@@ -110,7 +110,7 @@ flowchart LR
 - **Cost.** On one CPU core, the request rules take under a millisecond per prompt, and
   the redactor about 0.15 ms per 4-character chunk of the reply at the median (about 150 ms
   over a 1,000-token reply, spread across the stream). Fortress-XS adds 36 ms at 128
-  tokens and 183 ms at 512 on 4 CPU threads; Fortress-Base adds 104 ms and 525 ms. PIGuard
+  tokens and 188 ms at 512 on 4 CPU threads; Fortress-Base adds 104 ms and 525 ms. PIGuard
   or ProtectAI v2 add about a second per long prompt.
 - **Failure.** If a detector fails, the request is refused (`on_error = "block"`). If the
   upstream cannot be reached, the client gets 502 in the API's error format.
