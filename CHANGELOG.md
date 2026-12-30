@@ -6,6 +6,9 @@ All notable changes, per release. The three packages (`mobiusguard-redact`, `mob
 
 ## Unreleased
 
+- **The proxy's PyPI page** listed Fortress-XS 1.0.0's weak spots in 0.3.3; it now lists
+  2.0.0's (clean documents with embedded content, spaced-out attacks).
+
 ## 0.3.3 (2026-12-30)
 
 - **Fortress-XS 2.0.0**, the default classifier ([model card](model-cards/fortress-xs.md),

@@ -128,10 +128,11 @@ tables and limits are in the model cards.
 Results and how they were measured:
 [docs/results](https://github.com/gantrly/mobius-guard/tree/main/docs/results). **The weak
 spots are published too:**
-- Fortress-XS catches 12.9% of BIPIA's injections inside documents, and blocks most
-  harmless spaced-out and leetspeak text (93% and 75%).
+- Fortress-XS blocks 12.6% of clean documents with embedded content (Fortress-Base: 0%),
+  and catches about two thirds of spaced-out and leetspeak attacks; under the red team's
+  fixed disguises, spaced-out attacks got through more often than with 1.0.0.
 - Fortress-Base's harmful output flags about a third of harmless spaced-out or leetspeak
-  text, and it costs 2.9× Fortress-XS's CPU time.
+  text, and it costs 2.8× Fortress-XS's CPU time.
 
 ## Extras
 
