@@ -5,7 +5,8 @@
 - **Outcome (2026-12-29):** the second round ([results](../results/2026-12-29-0026-second-round.md))
   gave a Fortress-XS better than v1 (shipped with two gate exceptions,
   [0028](0028-fortress-xs-v2-gate-exceptions.md), released with the next Fortress version)
-  and no change for Fortress-Base. The after measurement on the holdout comes with that release.
+  and no change for Fortress-Base. The after measurement on the holdout comes with that release
+  (Fortress-XS only, package 0.3.3; [how it is judged](../results/2026-12-30-0026-after-run-preregistered.md)).
 - **Builds on:** [0014](0014-red-team-runner.md) (reviewed patches, the gate, the sealed
   holdout, findings as a training source), [0016](0016-adaptive-attacks.md) and
   [0025](0025-measured-adaptive-run.md) (the adaptive run), [0006](0006-evaluation-rules.md)
@@ -93,7 +94,12 @@ report also shows harmless prompts that open with a role.
   an opening of the holdout for 0.3.2. Plus the fixed probes on the whole holdout, which
   costs no model calls (about 2 hours of the CPU box).
 - **After:** the same prompts, the same settings, against the retrained models; then the
-  next release. A fresh adaptive run outside the holdout too, since 0014 asks for one.
+  next release. ~~A fresh adaptive run outside the holdout too, since 0014 asks for one.~~
+  Dropped 2026-12-30 (the maintainer's call): outside the holdout, three of the four
+  families' groups are used up and became training data, so a fresh run there could only
+  cover encoding, which is already 152 of the 200 held-out prompts. The after run makes new
+  attempts on prompts no model was tuned on, which is what 0014's fresh run is for. Its
+  judging is fixed in [the after run's note](../results/2026-12-30-0026-after-run-preregistered.md).
 - **Read with care:** 15, 27 and 6 held groups are few. Per-family changes there are
   reported with their counts, and only the total is a headline.
 - **Never** reported on the 635 bypasses or their prompts.

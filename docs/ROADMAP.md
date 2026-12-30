@@ -106,7 +106,8 @@ Four causes limit the model:
   measured on the holdout.
 - A view that decodes Unicode tag characters.
 - Fortress-XS 2.0.0, ready (decision 0028): released as package 0.3.3 with its CPU
-  latency and the holdout's after measurement; Fortress-Base stays at 1.0.0. Model
+  latency and the holdout's after measurement ([judged as fixed here](results/2026-12-30-0026-after-run-preregistered.md));
+  Fortress-Base stays at 1.0.0. Model
   versions are MAJOR.MINOR.PATCH from now on ([decision 0029](decisions/0029-model-versions.md)).
 - For the two gate exceptions: harmless leetspeak copies in augmentation, and more
   harmless documents with embedded content.
