@@ -47,7 +47,7 @@ def _setup(tmp: Path, n_user: int = 2000, n_doc: int = 300) -> dict[str, Path]:
 
 
 def _meta(p: dict[str, Path]) -> dict[str, Any]:
-    return model_meta.fortress_meta(name="fortress-base", version=1, base="b@c",
+    return model_meta.fortress_meta(name="fortress-base", version="1.0.0", base="b@c",
                                     code_commit="abc1234", **p)  # type: ignore[arg-type]  # fmt: skip
 
 
@@ -88,3 +88,12 @@ def test_a_run_missing_calibration_items_is_refused(tmp_path: Path) -> None:
     (p["harmful"] / "scores.jsonl").write_text("\n".join(rows[5:]) + "\n")
     with pytest.raises(ValueError, match="calibration items not scored"):
         _meta(p)
+
+
+@pytest.mark.parametrize("bad", ["2", "v2.0.0", "2.0", "02.0.0", "2.0.0-rc1", ""])
+def test_version_is_major_minor_patch(tmp_path: Path, bad: str) -> None:
+    p = _setup(tmp_path)
+    assert _meta(p)["version"] == "1.0.0"
+    with pytest.raises(ValueError, match=r"MAJOR\.MINOR\.PATCH"):
+        model_meta.fortress_meta(name="fortress-xs", version=bad, base="b@c",
+                                 code_commit="abc1234", **p)  # type: ignore[arg-type]  # fmt: skip

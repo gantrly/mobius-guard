@@ -1,7 +1,8 @@
 # 0028: Fortress-XS v2 ships with two gate exceptions
 
 - **Status:** accepted, 2026-12-29 (the maintainer's call). The release waits for the next
-  Fortress version.
+  Fortress version. Updated 2026-12-30: Fortress-Base stays at v1, so that release is
+  package 0.3.3 with Fortress-XS `2.0.0` ([0029](0029-model-versions.md)).
 - **Builds on:** [0023](0023-intervals-by-unit.md) (the gate),
   [0026](0026-closing-the-adaptive-loop.md) (the retrain),
   [0027](0027-claiming-an-improvement.md) (claiming an improvement), the
@@ -20,7 +21,8 @@ halves passed 43 of 45 checks. It failed two:
 
 ## Decision
 
-Release Fortress-XS v2 (seed 1, `fortress.json` version 2) with both failures stated as
+Release Fortress-XS v2 (seed 1, `fortress.json` version `2.0.0` under
+[0029](0029-model-versions.md)) with both failures stated as
 exceptions, on the model card and in the release notes:
 
 - The leetspeak bar is absolute; v1 itself fails it by about 70 points. v2 cuts the harm the

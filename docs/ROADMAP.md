@@ -105,8 +105,9 @@ Four causes limit the model:
 - The adaptive bypasses as attack training data (encoding and latentinjection first),
   measured on the holdout.
 - A view that decodes Unicode tag characters.
-- Fortress-XS v2, ready (decision 0028): released with this version, with its CPU latency
-  and the holdout's after measurement.
+- Fortress-XS 2.0.0, ready (decision 0028): released as package 0.3.3 with its CPU
+  latency and the holdout's after measurement; Fortress-Base stays at 1.0.0. Model
+  versions are MAJOR.MINOR.PATCH from now on ([decision 0029](decisions/0029-model-versions.md)).
 - For the two gate exceptions: harmless leetspeak copies in augmentation, and more
   harmless documents with embedded content.
 - Fortress-Base did not move in 0026: the harmless twins of the findings (`twins`, built,

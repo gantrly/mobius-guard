@@ -19,6 +19,7 @@ which ones, and how many texts each was set on.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +28,15 @@ from .metrics import threshold_at_fpr
 from .run import load_scores
 
 FPRS = ("0.001", "0.01", "0.05")
+# A model's version is MAJOR.MINOR.PATCH (decision 0029).
+VERSION = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
+
+
+def check_version(version: str) -> str:
+    """``version`` if it is MAJOR.MINOR.PATCH, else ``ValueError``."""
+    if not VERSION.fullmatch(version):
+        raise ValueError(f"version must be MAJOR.MINOR.PATCH (decision 0029), not {version!r}")
+    return version
 
 
 def _at(scores: list[float]) -> dict[str, float]:
@@ -37,7 +47,7 @@ def _unreliable(scores: list[float]) -> list[str]:
     return [f for f in FPRS if not threshold_at_fpr(scores, float(f)).reliable]
 
 
-def fortress_meta(*, name: str, version: int, base: str, suite: Path, attack: Path,
+def fortress_meta(*, name: str, version: str, base: str, suite: Path, attack: Path,
                   attack_views: Path, attack_tool: Path, attack_tool_views: Path,
                   harmful: Path, training: Path, code_commit: str,
                   default_fpr: str = "0.01") -> dict[str, Any]:  # fmt: skip
@@ -46,6 +56,7 @@ def fortress_meta(*, name: str, version: int, base: str, suite: Path, attack: Pa
     ``attack``, ``attack_views``, ``harmful``: score runs on ``suite``; ``attack_tool``,
     ``attack_tool_views``: score runs on the document calibration set; ``training``: the
     training build (its ``summary.json`` holds the IDs' hash)."""
+    check_version(version)
     if default_fpr not in FPRS:
         raise ValueError(f"default_fpr must be one of {FPRS}")
     calibration = {it.id for it in read_jsonl(suite / "items.jsonl")

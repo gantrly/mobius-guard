@@ -6,6 +6,11 @@ All notable changes, per release. The three packages (`mobiusguard-redact`, `mob
 
 ## Unreleased
 
+- **Model versions are MAJOR.MINOR.PATCH** ([decision 0029](docs/decisions/0029-model-versions.md)):
+  `mobiusguard-eval model-meta --version` takes `2.0.0`, not `2`, and refuses anything
+  else. Major means the model is called differently, minor a retrain called the same way,
+  patch the same weights re-exported. Published models keep their files until their next
+  upload; the proxy does not read the field.
 - **Claiming an improvement** ([decision 0027](docs/decisions/0027-claiming-an-improvement.md)):
   `mobiusguard-eval compare --config C.json --out DIR` says whether a candidate model is
   better than its baseline and whether each difference is real: a paired bootstrap over the

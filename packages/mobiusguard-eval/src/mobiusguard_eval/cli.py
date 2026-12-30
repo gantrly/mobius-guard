@@ -648,7 +648,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("model-meta", help="fortress.json for a released model (decision 0024)")
     p.add_argument("--name", required=True)
-    p.add_argument("--version", type=int, required=True)
+    p.add_argument("--version", required=True, help="MAJOR.MINOR.PATCH (decision 0029)")
     p.add_argument("--base", required=True, help="the base model, as repo@commit")
     p.add_argument("--suite", required=True, help="the suite the user runs scored")
     p.add_argument("--attack", required=True, help="score run: attack, original text")
