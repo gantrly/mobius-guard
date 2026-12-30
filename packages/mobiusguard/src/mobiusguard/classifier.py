@@ -196,30 +196,27 @@ class OnnxModel:
     revision: str  # a Hugging Face commit; "" = not published, only ``classifier_dir`` works
     licence: str
     file: str = "model.int8.onnx"
-    # The attack threshold for scoring every view of a text (decision 0015), as (the model's
-    # own attack threshold it was set for, the threshold). Set on the same ordinary messages
-    # as the model's own, so it blocks no more of them; None = original text only.
-    views_attack: tuple[float, float] | None = None
 
 
+# Every threshold a model uses comes from its own fortress.json, including those for scoring
+# every view of a text (decision 0015) and per role; nothing here is model-specific.
 ONNX_MODELS = {
     "fortress-xs": OnnxModel(
         name="fortress-xs",
         repo="gantrly/fortress-xs",
-        revision="420ca0aa43fdee63ae6d7be44524a890f275c12a",  # v1
+        # TODO(0.3.3): the 2.0.0 commit, once uploaded; until then 1.0.0's files, whose
+        # fortress.json has no views thresholds, so only the original text is scored.
+        revision="420ca0aa43fdee63ae6d7be44524a890f275c12a",
         licence="Apache-2.0",
-        # set 2026-11-10 on oasst1's dev half: 153 of 16,284 blocked, as at 2.7634 on the
-        # original text (docs/results/2026-11-10-classifier-views.md)
-        views_attack=(2.7634, 3.110666513442993),
     ),
-    # Fortress-XS 1.0.0 by name, for anyone who keeps it after the default moves on
-    # (decision 0029): the same files and thresholds as "fortress-xs" was in 0.2.0-0.3.2.
-    "fortress-xs-1.0.0": OnnxModel(
-        name="fortress-xs-1.0.0",
+    # The previous major version by name, for anyone who keeps it (decision 0029): 1.0.1 is
+    # 1.0.0's weights with its views threshold in fortress.json; no role marks.
+    "fortress-xs-1": OnnxModel(
+        name="fortress-xs-1",
         repo="gantrly/fortress-xs",
-        revision="420ca0aa43fdee63ae6d7be44524a890f275c12a",  # 1.0.0
+        # TODO(0.3.3): the 1.0.1 commit, once uploaded.
+        revision="420ca0aa43fdee63ae6d7be44524a890f275c12a",
         licence="Apache-2.0",
-        views_attack=(2.7634, 3.110666513442993),
     ),
     # The larger model (decision 0024): DeBERTa-v3-base, role-marked; more accurate, about
     # 4x the transformer's parameters. Its fortress.json ships every threshold it uses.
@@ -272,16 +269,13 @@ class OnnxClassifier:
         # A model can ship a threshold for tool results (decision 0019).
         if "attack_tool" in meta["thresholds"]:
             self.thresholds["attack_tool"] = float(meta["thresholds"]["attack_tool"][fpr])
-        # Only for the files it was set on: another model keeps to its original text.
-        own, every = spec.views_attack or (None, None)
+        # Thresholds for scoring every view of a text (decision 0015); a model without them
+        # has only its original text scored.
         self.views_thresholds: dict[str, float] | None = (
-            {**self.thresholds, "attack": every}
-            if every is not None and own is not None and abs(self.thresholds["attack"] - own) < 1e-9
+            {k: float(v[fpr]) for k, v in meta["views_thresholds"].items()}
+            if "views_thresholds" in meta
             else None
         )
-        # A model can also ship its own thresholds for scoring every view.
-        if "views_thresholds" in meta:
-            self.views_thresholds = {k: float(v[fpr]) for k, v in meta["views_thresholds"].items()}
         self.role_marker = bool(meta.get("role_marker", False))
         self.np: Any = importlib.import_module("numpy")
         ort: Any = importlib.import_module("onnxruntime")

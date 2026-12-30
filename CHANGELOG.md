@@ -19,7 +19,12 @@ All notable changes, per release. The three packages (`mobiusguard-redact`, `mob
   strict judge fell from 54.0% to 2.0% (same attacker as the training rewrites;
   [results](docs/results/2026-12-30-0026-after-run.md)). Same size (81 MB) and speed.
   Earlier versions of Mobius Guard stay pinned to 1.0.0; on 0.3.3,
-  `classifier = "fortress-xs-1.0.0"` keeps it.
+  `classifier = "fortress-xs-1"` keeps the previous model, as 1.0.1.
+- **Every Fortress threshold comes from the model's own `fortress.json`** (decision 0029):
+  the proxy no longer carries Fortress-XS 1.0.0's every-view threshold in its code.
+  Fortress-XS 1.0.1 is 1.0.0's weights with that threshold in its `fortress.json`. A
+  `classifier_dir` holding 1.0.0's own files now has only the original text scored, which
+  misses disguised attacks: download them again at the tag `v1.0.1`.
 - **Model versions are MAJOR.MINOR.PATCH** ([decision 0029](docs/decisions/0029-model-versions.md)):
   `mobiusguard-eval model-meta --version` takes `2.0.0`, not `2`, and refuses anything
   else. Major means the model is called differently, minor a retrain called the same way,

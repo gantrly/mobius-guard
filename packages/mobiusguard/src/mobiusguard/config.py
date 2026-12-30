@@ -9,7 +9,7 @@
 
     [policy]
     rules = "block"              # block | log | off
-    classifier = ""              # "", "fortress-xs", "fortress-xs-1.0.0" or "fortress-base"
+    classifier = ""              # "", "fortress-xs", "fortress-xs-1" or "fortress-base"
                                  # (need mobiusguard[onnx]),
                                  # "piguard" or "protectai-v2" (need mobiusguard[classifier])
     classifier_dir = ""          # a local copy of Fortress's files; "" = download the pinned one

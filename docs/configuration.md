@@ -113,9 +113,9 @@ evaluation, and block 0–36% of attacks depending on the set). A classifier cat
 
 Our own model ([model card](https://huggingface.co/gantrly/fortress-xs)): 81 MB, INT8 ONNX,
 about 36 ms at 128 tokens and 188 ms at 512 on 4 CPU threads, with no torch. Mobius Guard
-0.3.3 runs version 2.0.0; 0.3.2 and earlier stay on 1.0.0. To keep 1.0.0 on 0.3.3, set
-`classifier = "fortress-xs-1.0.0"`: the same files and thresholds as before, which read
-every text the same way, without roles.
+0.3.3 runs version 2.0.0; 0.3.2 and earlier stay on 1.0.0. To keep the previous model on
+0.3.3, set `classifier = "fortress-xs-1"`: version 1.0.1, the same weights and thresholds
+as 1.0.0, which reads every text the same way, without roles.
 
 ```sh
 pip install "mobiusguard[onnx]"   # onnxruntime, tokenizers; the model downloads once

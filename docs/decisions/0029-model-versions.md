@@ -36,6 +36,14 @@ someone calling the model has to change:
   with the proxy reading the new `fortress.json`, is a patch release (0.3.3 for
   Fortress-XS 2.0.0).
 
+- **Every threshold lives in the model's `fortress.json`** (amended 2026-12-30). Fortress-XS
+  1.0.0 was published before files carried their every-view threshold, so the proxy held
+  it in code and applied it only to 1.0.0's files. **Fortress-XS 1.0.1** is a patch: the
+  same weights, with that threshold (3.1107 at 1%, set 2026-11-10, decision 0015) in its
+  `fortress.json` and its version as a string. The proxy drops the special case; the
+  previous major version stays available as `classifier = "fortress-xs-1"`, pinned to the
+  1.0.1 commit. Upload order: 1.0.1, then 2.0.0, each tagged.
+
 ## Considered
 
 - **Keep the whole number:** simplest, but a retrain and a new input format look the same.
