@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: "17 3 * * 1" # Mondays: the macOS job below
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -19,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest]
         python: ["3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -28,6 +31,25 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: ${{ matrix.python }}
+          enable-cache: true
+      - run: uv sync --locked
+      - run: make check
+
+  # macOS, not on pull requests and not a required check: GitHub often assigned no macOS
+  # runner (28 jobs cancelled unstarted, 2026-11-10 to 12-30), failing pull requests that
+  # no test had failed, and macOS never caught a failure that Ubuntu missed. It runs on
+  # main, weekly and by hand.
+  check-macos:
+    if: github.event_name != 'pull_request'
+    name: check (macos-latest, py3.13, main)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
           enable-cache: true
       - run: uv sync --locked
       - run: make check
