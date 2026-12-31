@@ -55,6 +55,7 @@ unsigned commits can't be merged.
 
 Keep them focused on one change. Fill in the template: what changed, and how you tested it.
 `main` is protected: every change lands through a pull request, squash-merged, once CI
-(tests on Linux and macOS, the build, CodeQL and the sign-off check) passes. Questions and
+(tests on Linux with Python 3.11 to 3.13, the build, CodeQL and the sign-off check;
+macOS is tested on `main` and weekly) passes. Questions and
 ideas that aren't a concrete change are welcome in
 [Discussions](https://github.com/gantrly/mobius-guard/discussions).
